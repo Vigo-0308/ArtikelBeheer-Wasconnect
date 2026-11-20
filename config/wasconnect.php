@@ -72,16 +72,19 @@ return [
     'leveranciers' => array_flip(array_map('strval', array_filter($leveranciers))),
 
     // Leveranciersprofielen: hoe koppelt een prijslijst aan onze artikelen, en welke kolom is welke prijs.
+    // MAX: aangepast aan de echte prijslijsten (okt/nov 2026). De Exact-export heeft geen kolom Barcode,
+    // dus koppelen gaat via Code of Artikelcode leverancier. "methode": gelijk, begin of model
+    // (zie App\Services\PrijslijstKoppeling). Prijskolommen mogen met de naam beginnen ("Nettoprijs \n2026").
     'profielen' => [
-        'tricorp' => ['naam' => 'Tricorp', 'sleutel' => 'EAN', 'veld' => 'Barcode', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'Nettoprijs', 'advies' => 'Verkoopadviesprijs'],
-        'lijst2' => ['naam' => 'Prijslijst 2 (Artnr / EANnummer)', 'sleutel' => 'EANnummer', 'veld' => 'Barcode', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'NettoPrijs', 'advies' => 'BrutoPrijs'],
-        'dassy' => ['naam' => 'Dassy', 'sleutel' => '', 'veld' => 'Code', 'voorvoegsel' => (string) env('WASCONNECT_DASSY_VOORVOEGSEL', ''), 'eerste_tekens' => 0, 'inkoop' => 'Inkoop', 'advies' => 'Advies verkoopprijs'],
-        'havep' => ['naam' => 'Havep', 'sleutel' => '', 'veld' => 'Code', 'voorvoegsel' => '', 'eerste_tekens' => 5, 'inkoop' => '', 'advies' => ''],
-        'bestex' => ['naam' => 'Bestex', 'sleutel' => '', 'veld' => 'Artikelcode leverancier', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'Prijs excl. BTW', 'advies' => 'Verkoopadviesprijs'],
-        'blaklader' => ['naam' => 'Blaklader', 'sleutel' => '', 'veld' => 'Artikelcode leverancier', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'Inkoop', 'advies' => 'Adviesverkoop'],
-        'ballyclare' => ['naam' => 'Ballyclare', 'sleutel' => '', 'veld' => 'Artikelcode leverancier', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'HAEN A (50%)', 'advies' => 'Adviesprijs'],
-        'mts' => ['naam' => 'MTS', 'sleutel' => '', 'veld' => 'Artikelcode leverancier', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => '', 'advies' => ''],
-        'vrij' => ['naam' => 'Handmatig instellen', 'sleutel' => '', 'veld' => 'Barcode', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => '', 'advies' => ''],
+        'tricorp' => ['naam' => 'Tricorp', 'methode' => 'model', 'sleutel' => 'Artikel', 'veld' => 'Code', 'maat' => 'Maat', 'kleur' => 'Kleur', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'Nettoprijs', 'advies' => 'Verkoopadviesprijs'],
+        'lijst2' => ['naam' => 'Prijslijst 2 (Artnr / EANnummer)', 'methode' => 'gelijk', 'sleutel' => 'Artnr', 'veld' => 'Artikelcode leverancier', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'NettoPrijs', 'advies' => 'BrutoPrijs'],
+        'dassy' => ['naam' => 'Dassy', 'methode' => 'gelijk', 'sleutel' => '', 'veld' => 'Code', 'voorvoegsel' => (string) env('WASCONNECT_DASSY_VOORVOEGSEL', ''), 'eerste_tekens' => 0, 'inkoop' => 'Inkoop', 'advies' => 'Advies verkoopprijs'],
+        'havep' => ['naam' => 'Havep', 'methode' => 'model', 'sleutel' => 'Modelnummer', 'veld' => 'Code', 'maat' => 'Maat', 'kleur' => 'Kleur omschrijving', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'Nettoprijs', 'advies' => 'Brutoprijs'],
+        'bestex' => ['naam' => 'Bestex', 'methode' => 'kopje', 'sleutel' => '', 'veld' => 'Code', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'Prijs excl. BTW', 'advies' => 'Verkoopadviesprijs'],
+        'blaklader' => ['naam' => 'Blaklader', 'methode' => 'begin', 'sleutel' => 'OwnArticleNumber', 'veld' => 'Code', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'Inkoop', 'advies' => 'Adviesverkoop'],
+        'ballyclare' => ['naam' => 'Ballyclare', 'methode' => 'begin', 'sleutel' => 'Artikelnr', 'veld' => 'Artikelcode leverancier', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'HAEN A (50%)', 'advies' => 'Adviesprijs'],
+        'mts' => ['naam' => 'MTS', 'methode' => 'gelijk', 'sleutel' => 'Artnr', 'veld' => 'Artikelcode leverancier', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => 'NettoPrijs', 'advies' => 'BrutoPrijs'],
+        'vrij' => ['naam' => 'Handmatig instellen', 'methode' => 'gelijk', 'sleutel' => '', 'veld' => 'Code', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => '', 'advies' => ''],
     ],
     // ===== einde TIM =====
 

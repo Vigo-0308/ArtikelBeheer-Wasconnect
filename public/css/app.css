@@ -90,7 +90,7 @@ details summary{cursor:pointer;color:var(--accent);font-weight:500}
 body{margin:0}
 form.inline{display:inline}
 .pager nav{display:flex;gap:10px;align-items:center}
-a.btn{text-decoration:none;display:inline-block}
+a.btn{text-decoration:none;display:inline-block;line-height:normal}
 a.btn:hover{border-color:var(--muted)}
 .filestate a{color:var(--accent)}
 

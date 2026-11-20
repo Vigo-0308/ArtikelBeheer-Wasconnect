@@ -31,6 +31,9 @@
             <button type="submit" @disabled(! $cijfers['btw'])>Btw-code verkoop overal VH ({{ $cijfers['btw'] }})</button>
         </form>
         {{-- ===== einde VIGO ===== --}}
+        {{-- ===== MAX – Epic 3: naar de lijst met onbekende leverancierscodes ===== --}}
+        <a class="btn" href="{{ route('artikelen.leveranciers') }}">Onbekende leverancierscodes bekijken</a>
+        {{-- ===== einde MAX ===== --}}
     </div>
 </div>
 

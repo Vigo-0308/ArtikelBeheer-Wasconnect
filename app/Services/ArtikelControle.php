@@ -55,9 +55,8 @@ class ArtikelControle
         if ($isMts && $artikelcodeLeverancier === '') {
             $meldingen[] = $this->melding('let-op', 'leverancier', 'MTS zonder artikelcode leverancier');
         }
-        if (! $isMts && $artikelcodeLeverancier !== '') {
-            $meldingen[] = $this->melding('info', 'leverancier', 'Artikelcode leverancier alleen bij MTS');
-        }
+        // MAX: melding "Artikelcode leverancier alleen bij MTS" weggehaald; andere leveranciers (o.a. Ballyclare)
+        // gebruiken dat veld juist om hun prijslijst te koppelen.
         if ($leverancier !== '' && ! isset($this->config['leveranciers'][$leverancier])) {
             $meldingen[] = $this->melding('info', 'leverancier', "Leverancier $leverancier niet in de lijst");
         }

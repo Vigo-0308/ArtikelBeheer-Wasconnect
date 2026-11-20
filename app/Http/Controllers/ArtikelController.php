@@ -151,6 +151,31 @@ class ArtikelController extends Controller
         return back()->with('melding', "$aantal omschrijvingen verbeterd.");
     }
 
+    // ===== MAX – Epic 3: lijst met leverancierscodes die niet in .env staan, elke code één keer =====
+    public function onbekendeLeveranciers()
+    {
+        $import = Import::huidige();
+        if (! $import) {
+            return redirect()->route('import.create');
+        }
+
+        $bekend = config('wasconnect.leveranciers', []);
+        $codes = [];   // [code => aantal artikelen]
+        $zonderCode = 0;
+        foreach ($import->artikelen()->cursor() as $artikel) {
+            $code = trim((string) ($artikel->huidig['Leveranciercode'] ?? ''));
+            if ($code === '') {
+                $zonderCode++;
+            } elseif (! isset($bekend[$code])) {
+                $codes[$code] = ($codes[$code] ?? 0) + 1;
+            }
+        }
+        ksort($codes, SORT_NATURAL);
+
+        return view('leveranciers-onbekend', ['codes' => $codes, 'zonderCode' => $zonderCode, 'bekend' => $bekend]);
+    }
+    // ===== einde MAX =====
+
     // ===== MAX – Epic 2 (US-2.3): alle voorgestelde artikelgroepen in één keer overnemen =====
     public function groepAlles()
     {

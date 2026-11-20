@@ -22,7 +22,8 @@ Route::get('/exporteren/download', [ExportController::class, 'download'])->name(
 // ===== DENNIS – Epic 2 (US-2.1 t/m 2.3): artikelen controleren en bewerken =====
 Route::get('/artikelen', [ArtikelController::class, 'index'])->name('artikelen.index');
 Route::post('/artikelen/omschrijvingen-verbeteren', [ArtikelController::class, 'verbeterAlles'])->name('artikelen.verbeter');
-Route::post('/artikelen/artikelgroepen-overnemen', [ArtikelController::class, 'groepAlles'])->name('artikelen.groepen'); // MAX
+Route::get('/artikelen/onbekende-leveranciers', [ArtikelController::class, 'onbekendeLeveranciers'])->name('artikelen.leveranciers'); // MAX
+Route::post('/artikelen/artikelgroepen-overnemen',[ArtikelController::class, 'groepAlles'])->name('artikelen.groepen'); // MAX
 Route::put('/artikelen/{artikel}',[ArtikelController::class, 'update'])->name('artikelen.update');
 Route::post('/artikelen/{artikel}/voorstel', [ArtikelController::class, 'voorstel'])->name('artikelen.voorstel');
 Route::post('/artikelen/{artikel}/groep', [ArtikelController::class, 'groep'])->name('artikelen.groep');
