@@ -77,6 +77,11 @@ class ExportController extends Controller
     /** Hoeveel artikelen hebben nog een fout (rode melding)? Wordt bovenaan de exportpagina getoond. */
     private function aantalOpen($artikelen): int
     {
+        // ===== DENNIS – Epic 2: meldingen tellen met ArtikelControle =====
+        $controle = new \App\Services\ArtikelControle(config('wasconnect'));
+
+        return $artikelen->filter(fn ($a) => in_array('fout', array_column($controle->controleer($a->huidig)['meldingen'], 'soort'), true))->count();
+        // ===== einde DENNIS =====
         return 0;
     }
 }

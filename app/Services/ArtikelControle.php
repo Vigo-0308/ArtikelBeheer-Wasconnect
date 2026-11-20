@@ -38,6 +38,8 @@ class ArtikelControle
         if ($voorstel['dubbelzinnig']) {
             $meldingen[] = $this->melding('let-op', 'omschrijving', '1L/2L/3L: laags of liter?');
         }
+        // ===== einde DENNIS =====
+
         
 
        
