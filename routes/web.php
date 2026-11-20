@@ -23,6 +23,7 @@ Route::get('/exporteren/download', [ExportController::class, 'download'])->name(
 Route::get('/artikelen', [ArtikelController::class, 'index'])->name('artikelen.index');
 Route::post('/artikelen/omschrijvingen-verbeteren', [ArtikelController::class, 'verbeterAlles'])->name('artikelen.verbeter');
 Route::get('/artikelen/onbekende-leveranciers', [ArtikelController::class, 'onbekendeLeveranciers'])->name('artikelen.leveranciers'); // MAX
+Route::delete('/artikelen/onbekende-leveranciers', [ArtikelController::class, 'verwijderOnbekendeLeveranciers'])->name('artikelen.leveranciers.verwijderen'); // MAX
 Route::post('/artikelen/artikelgroepen-overnemen',[ArtikelController::class, 'groepAlles'])->name('artikelen.groepen'); // MAX
 Route::put('/artikelen/{artikel}',[ArtikelController::class, 'update'])->name('artikelen.update');
 Route::post('/artikelen/{artikel}/voorstel', [ArtikelController::class, 'voorstel'])->name('artikelen.voorstel');

@@ -7,6 +7,7 @@ use App\Models\Import;
 use App\Services\ArtikelControle;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Epic 2 en 4: artikelen controleren, bewerken en voorstellen overnemen.
@@ -173,6 +174,42 @@ class ArtikelController extends Controller
         ksort($codes, SORT_NATURAL);
 
         return view('leveranciers-onbekend', ['codes' => $codes, 'zonderCode' => $zonderCode, 'bekend' => $bekend]);
+    }
+
+    /**
+     * Artikelen van onbekende leverancierscodes verwijderen: met "code" alleen die code, zonder alles.
+     * Artikelen zonder leveranciercode en van bekende leveranciers blijven altijd staan.
+     */
+    public function verwijderOnbekendeLeveranciers(Request $request)
+    {
+        $import = Import::huidige();
+        if (! $import) {
+            return redirect()->route('import.create');
+        }
+
+        $bekend = config('wasconnect.leveranciers', []);
+        $alleen = $request->filled('code') ? trim((string) $request->input('code')) : null;
+        if ($alleen !== null && isset($bekend[$alleen])) {
+            return back()->withErrors(['code' => "Leveranciercode $alleen is een bekende leverancier; die artikelen worden niet verwijderd."]);
+        }
+
+        $ids = [];
+        foreach ($import->artikelen()->cursor() as $artikel) {
+            $code = trim((string) ($artikel->huidig['Leveranciercode'] ?? ''));
+            if ($code === '' || isset($bekend[$code]) || ($alleen !== null && $code !== $alleen)) {
+                continue;
+            }
+            $ids[] = $artikel->id;
+        }
+        DB::transaction(function () use ($ids) {
+            foreach (array_chunk($ids, 500) as $blok) {
+                Artikel::whereIn('id', $blok)->delete();
+            }
+        });
+
+        $wat = $alleen !== null ? "met leveranciercode $alleen" : 'van onbekende leveranciers';
+
+        return redirect()->route('artikelen.leveranciers')->with('melding', count($ids)." artikelen $wat verwijderd.");
     }
     // ===== einde MAX =====
 
