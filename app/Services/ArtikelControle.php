@@ -2,6 +2,11 @@
 
 namespace App\Services;
 
+/**
+ * Toetst één artikel (een rij uit de Exact-export) aan de spelregels.
+ * Bestand gemaakt door Dennis; Tim en Vigo vullen het aan. Elk deel staat tussen comments met de naam.
+ * Epic 2: omschrijving en artikelgroep. Epic 3: leverancier. Epic 4: btw-code.
+ */
 class ArtikelControle
 {
     private OmschrijvingRegels $regels;
@@ -19,6 +24,7 @@ class ArtikelControle
         $meldingen = [];
 
         
+        // ===== DENNIS – Epic 2 (US-2.1): omschrijving =====
         $omschrijving = trim((string) ($rij['Omschrijving'] ?? ''));
         $voorstel = $this->regels->voorstel($omschrijving);
         $max = $this->config['max_omschrijving'];
@@ -35,6 +41,18 @@ class ArtikelControle
         
 
        
+        // ===== einde DENNIS =====
+
+        // ===== VIGO – Epic 4 (US-4.3): btw-code verkoop moet VH zijn =====
+        $btw = trim((string) ($rij['Btw-code: Verkoop'] ?? ''));
+        if ($btw === '') {
+            $meldingen[] = $this->melding('fout', 'btw', 'Btw-code verkoop leeg');
+        } elseif (strtoupper($btw) !== $this->config['btw_verkoop']) {
+            $meldingen[] = $this->melding('fout', 'btw', "Btw-code verkoop is $btw, moet ".$this->config['btw_verkoop']);
+        }
+        // ===== einde VIGO =====
+
+        // ===== TIM – Epic 3: leverancier controleren (spelregels per leverancier) =====
         $leverancier = trim((string) ($rij['Leveranciercode'] ?? ''));
         $artikelcodeLeverancier = trim((string) ($rij['Artikelcode leverancier'] ?? ''));
         $isMts = $this->config['mts_code'] !== '' && $leverancier === $this->config['mts_code'];
@@ -55,11 +73,13 @@ class ArtikelControle
             $meldingen[] = $this->melding('info', 'artikelgroep', 'Voorstel artikelgroep');
         }
        
+        // ===== einde DENNIS =====
 
         return ['meldingen' => $meldingen, 'voorstel' => $voorstel['tekst'], 'groep' => $groep];
     }
 
    
+    /** Welke van de nieuwe artikelgroepen past bij de omschrijving? Leeg als er geen (ander) voorstel is. */
     public function groepVoorstel(array $rij): string
     {
         $huidig = trim((string) ($rij['Artikelgroep'] ?? ''));
