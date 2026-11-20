@@ -1,5 +1,6 @@
 <?php
 
+
 // Spelregels van Wasconnect (ontvangen 09-11-2026 en 13-11-2026).
 // Alles wat de klant later wil kunnen aanpassen staat hier op één plek.
 // Bestand gemaakt door Max; de anderen vullen het aan. Elk deel staat tussen comments met de naam.
@@ -15,6 +16,10 @@ $leveranciers = [
     'Dassy' => env('WASCONNECT_LEV_DASSY'),
     'Bestex' => env('WASCONNECT_LEV_BESTEX'),
 ];
+
+
+return [
+   
 // ===== einde TIM =====
 
 return [
@@ -28,6 +33,9 @@ return [
         'Kostprijs', 'Verkoopprijs', 'Actief vanaf', 'Actief tot', 'Status', 'Maximum voorraad', 'Bestelniveau',
         'Inkoop', 'Ordergestuurd', 'Verkoop', 'Voorraad', 'Webwinkel', 'Deelbaar',
     ],
+   
+
+    
     // ===== einde MAX =====
 
     // ===== DENNIS – Epic 2 (US-2.1, US-2.3): omschrijving en artikelgroep =====
@@ -83,6 +91,8 @@ return [
         'mts' => ['naam' => 'MTS', 'sleutel' => '', 'veld' => 'Artikelcode leverancier', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => '', 'advies' => ''],
         'vrij' => ['naam' => 'Handmatig instellen', 'sleutel' => '', 'veld' => 'Barcode', 'voorvoegsel' => '', 'eerste_tekens' => 0, 'inkoop' => '', 'advies' => ''],
     ],
+    
+
     // ===== einde TIM =====
 
     // ===== VIGO – Epic 4 (US-4.3): btw-code verkoop moet altijd VH zijn =====
