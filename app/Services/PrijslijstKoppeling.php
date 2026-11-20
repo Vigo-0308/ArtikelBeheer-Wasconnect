@@ -1,9 +1,13 @@
 <?php
 
+// TIM – Epic 3 (US-3.2, US-3.3, US-3.4): prijslijst koppelen en prijsverschillen vinden.
 
 namespace App\Services;
 
-
+/**
+ * Epic 3: koppelt regels uit een prijslijst van een leverancier aan onze artikelen
+ * en laat zien waar de inkoop- of adviesprijs afwijkt.
+ */
 class PrijslijstKoppeling
 {
     /**

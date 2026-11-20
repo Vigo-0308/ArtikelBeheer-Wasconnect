@@ -48,6 +48,7 @@ class ArtikelController extends Controller
             'leverancier' => $tel('leverancier'),
             'gewijzigd' => $alle->filter->isGewijzigd()->count(),
             'te_verbeteren' => $alle->filter(fn ($a) => $a->controle['voorstel'] !== trim((string) ($a->huidig['Omschrijving'] ?? '')))->count(),
+            'artikelgroep' => $tel('artikelgroep'),
         ];
 
         $zoek = mb_strtolower(trim((string) $request->query('q', '')));
@@ -149,6 +150,24 @@ class ArtikelController extends Controller
 
         return back()->with('melding', "$aantal omschrijvingen verbeterd.");
     }
+
+    // ===== MAX – Epic 2 (US-2.3): alle voorgestelde artikelgroepen in één keer overnemen =====
+    public function groepAlles()
+    {
+        $controle = new ArtikelControle(config('wasconnect'));
+        $aantal = 0;
+        foreach (Import::huidige()?->artikelen()->cursor() ?? [] as $artikel) {
+            $voorstel = $controle->groepVoorstel($artikel->huidig);
+            if ($voorstel !== '' && $voorstel !== $artikel->nieuwe_artikelgroep) {
+                $artikel->nieuwe_artikelgroep = $voorstel;
+                $artikel->save();
+                $aantal++;
+            }
+        }
+
+        return back()->with('melding', "Nieuwe artikelgroep overgenomen bij $aantal artikelen.");
+    }
+    // ===== einde MAX =====
 
     // ===== VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten =====
     public function btwAlles()

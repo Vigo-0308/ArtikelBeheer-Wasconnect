@@ -82,6 +82,5 @@ class ExportController extends Controller
 
         return $artikelen->filter(fn ($a) => in_array('fout', array_column($controle->controleer($a->huidig)['meldingen'], 'soort'), true))->count();
         // ===== einde DENNIS =====
-        return 0;
     }
 }

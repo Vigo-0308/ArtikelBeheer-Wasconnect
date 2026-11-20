@@ -21,7 +21,11 @@ class Bestand
      */
     public static function lees(string $pad, array $verplicht = []): array
     {
-        $raster = IOFactory::load($pad)->getActiveSheet()->toArray(null, true, false, false);
+        // Grote Exact-exports hebben opmaak tot ver onder de data; lees alleen het deel met echte waarden.
+        ini_set('memory_limit', '512M');
+        $blad = IOFactory::load($pad)->getActiveSheet();
+        $bereik = 'A1:' . $blad->getHighestDataColumn() . $blad->getHighestDataRow();
+        $raster = $blad->rangeToArray($bereik, null, true, false, false);
 
         $kopIndex = 0;
         foreach (array_slice($raster, 0, 15) as $i => $regel) {

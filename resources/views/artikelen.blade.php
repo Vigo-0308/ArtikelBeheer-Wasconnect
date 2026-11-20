@@ -21,6 +21,11 @@
         <form method="post" action="{{ route('artikelen.verbeter') }}">@csrf
             <button type="submit" @disabled(! $cijfers['te_verbeteren'])>Alle omschrijvingen verbeteren ({{ $cijfers['te_verbeteren'] }})</button>
         </form>
+        {{-- ===== MAX – Epic 2 (US-2.3): knop alle artikelgroepen overnemen ===== --}}
+        <form method="post" action="{{ route('artikelen.groepen') }}">@csrf
+            <button type="submit" @disabled(! $cijfers['artikelgroep'])>Alle artikelgroepen overnemen ({{ $cijfers['artikelgroep'] }})</button>
+        </form>
+        {{-- ===== einde MAX ===== --}}
         {{-- ===== VIGO – Epic 4 (US-4.3): knop btw-code overal VH ===== --}}
         <form method="post" action="{{ route('artikelen.btw') }}">@csrf
             <button type="submit" @disabled(! $cijfers['btw'])>Btw-code verkoop overal VH ({{ $cijfers['btw'] }})</button>

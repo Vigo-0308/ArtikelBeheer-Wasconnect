@@ -23,7 +23,6 @@ class ArtikelControle
     {
         $meldingen = [];
 
-        
         // ===== DENNIS – Epic 2 (US-2.1): omschrijving =====
         $omschrijving = trim((string) ($rij['Omschrijving'] ?? ''));
         $voorstel = $this->regels->voorstel($omschrijving);
@@ -38,11 +37,6 @@ class ArtikelControle
         if ($voorstel['dubbelzinnig']) {
             $meldingen[] = $this->melding('let-op', 'omschrijving', '1L/2L/3L: laags of liter?');
         }
-        // ===== einde DENNIS =====
-
-        
-
-       
         // ===== einde DENNIS =====
 
         // ===== VIGO – Epic 4 (US-4.3): btw-code verkoop moet VH zijn =====
@@ -74,13 +68,11 @@ class ArtikelControle
         if ($groep !== '' && $groep !== $gekozenGroep) {
             $meldingen[] = $this->melding('info', 'artikelgroep', 'Voorstel artikelgroep');
         }
-       
         // ===== einde DENNIS =====
 
         return ['meldingen' => $meldingen, 'voorstel' => $voorstel['tekst'], 'groep' => $groep];
     }
 
-   
     /** Welke van de nieuwe artikelgroepen past bij de omschrijving? Leeg als er geen (ander) voorstel is. */
     public function groepVoorstel(array $rij): string
     {
