@@ -17,6 +17,11 @@ class ArtikelController extends Controller
     private const BEWERKBAAR = [
         'omschrijving' => 'Omschrijving',
         'zoekcode' => 'Zoekcode',
+        // ===== VIGO – Epic 4 (US-4.2, US-4.3): prijzen en btw-code bewerkbaar =====
+        'inkoopprijs' => 'Inkoopprijs',
+        'verkoopprijs' => 'Verkoopprijs',
+        'btw_verkoop' => 'Btw-code: Verkoop',
+        // ===== einde VIGO =====
     ];
 
     // ===== DENNIS – Epic 2 (US-2.1 t/m 2.3): overzicht met meldingen, zoeken en filteren =====
@@ -89,6 +94,17 @@ class ArtikelController extends Controller
                 continue;
             }
             $waarde = trim((string) $request->input($invoer));
+            // ===== VIGO – Epic 4 (US-4.2): prijs moet een bedrag zijn, btw-code in hoofdletters =====
+            if (in_array($invoer, ['inkoopprijs', 'verkoopprijs'], true)) {
+                if ($waarde !== '' && \App\Services\Bedrag::lees($waarde) === null) {
+                    return back()->withErrors([$invoer => "Vul bij $veld een bedrag in, bijvoorbeeld 12,50."]);
+                }
+                $waarde = $waarde === '' ? '' : \App\Services\Bedrag::lees($waarde);
+            }
+            if ($invoer === 'btw_verkoop') {
+                $waarde = strtoupper($waarde);
+            }
+            // ===== einde VIGO =====
             $artikel->zet($veld, $waarde);
         }
         $artikel->save();
@@ -134,4 +150,20 @@ class ArtikelController extends Controller
         return back()->with('melding', "$aantal omschrijvingen verbeterd.");
     }
 
+    // ===== VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten =====
+    public function btwAlles()
+    {
+        $code = config('wasconnect.btw_verkoop');
+        $aantal = 0;
+        foreach (Import::huidige()?->artikelen()->cursor() ?? [] as $artikel) {
+            if (strtoupper(trim((string) ($artikel->huidig['Btw-code: Verkoop'] ?? ''))) !== $code) {
+                $artikel->zet('Btw-code: Verkoop', $code);
+                $artikel->save();
+                $aantal++;
+            }
+        }
+
+        return back()->with('melding', "Btw-code verkoop op $code gezet bij $aantal artikelen.");
+    }
+    // ===== einde VIGO =====
 }

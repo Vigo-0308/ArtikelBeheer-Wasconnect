@@ -21,6 +21,11 @@
         <form method="post" action="{{ route('artikelen.verbeter') }}">@csrf
             <button type="submit" @disabled(! $cijfers['te_verbeteren'])>Alle omschrijvingen verbeteren ({{ $cijfers['te_verbeteren'] }})</button>
         </form>
+        {{-- ===== VIGO – Epic 4 (US-4.3): knop btw-code overal VH ===== --}}
+        <form method="post" action="{{ route('artikelen.btw') }}">@csrf
+            <button type="submit" @disabled(! $cijfers['btw'])>Btw-code verkoop overal VH ({{ $cijfers['btw'] }})</button>
+        </form>
+        {{-- ===== einde VIGO ===== --}}
     </div>
 </div>
 
@@ -51,6 +56,9 @@
         <thead>
             <tr>
                 <th>Code</th><th>Omschrijving</th><th>Leverancier</th><th>Artikelgroep</th>
+                {{-- ===== VIGO – Epic 4: kolomkoppen prijzen en btw ===== --}}
+                <th class="num">Inkoop</th><th class="num">Verkoop</th><th>Btw vk</th>
+                {{-- ===== einde VIGO ===== --}}
                 <th>Meldingen</th><th></th>
             </tr>
         </thead>
@@ -104,6 +112,11 @@
                         @endif
                     @endif
                 </td>
+                {{-- ===== VIGO – Epic 4 (US-4.2, US-4.3): prijzen en btw-code aanpassen ===== --}}
+                <td class="price num"><input type="text" inputmode="decimal" form="{{ $formulier }}" name="inkoopprijs" aria-label="Inkoopprijs" value="{{ \App\Services\Bedrag::toon($rij['Inkoopprijs'] ?? '') }}"></td>
+                <td class="price num"><input type="text" inputmode="decimal" form="{{ $formulier }}" name="verkoopprijs" aria-label="Verkoopprijs" value="{{ \App\Services\Bedrag::toon($rij['Verkoopprijs'] ?? '') }}"></td>
+                <td class="btw"><input type="text" form="{{ $formulier }}" name="btw_verkoop" aria-label="Btw-code verkoop" value="{{ $rij['Btw-code: Verkoop'] ?? '' }}"></td>
+                {{-- ===== einde VIGO ===== --}}
                 <td>
                     <div class="chips">
                         @forelse ($artikel->controle['meldingen'] as $melding)
