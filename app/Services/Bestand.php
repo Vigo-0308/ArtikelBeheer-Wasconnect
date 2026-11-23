@@ -1,78 +1,76 @@
 <?php
 
-// MAX – Epic 1 (US-1.1, US-1.2): Excel en CSV lezen en schrijven.
+// MAX – Epic 1 (US-1.1, US-1.2) en Epic 3: Excel en CSV lezen en schrijven.
 
 namespace App\Services;
 
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-/**
- * Epic 1: Excel- en CSV-bestanden lezen en schrijven.
- */
 class Bestand
 {
     /**
-     * Leest het eerste werkblad. De kopregel is de eerste regel waarin alle $verplicht staan
-     * (Exact zet soms een titel boven de tabel).
+     * MAX – Epic 1 (US-1.1): leest het eerste werkblad. De kopregel is de
+     * eerste regel met alle $verplicht (Exact zet soms een titel erboven).
      *
-     * @return array{kolommen: array<int, string>, rijen: array<int, array<string, mixed>>}
+     * @return array{
+     *     kolommen: array<int, string>,
+     *     rijen: array<int, array<string, mixed>>,
+     * }
      */
     public static function lees(string $pad, array $verplicht = []): array
     {
-        // Grote Exact-exports hebben opmaak tot ver onder de data; lees alleen het deel met echte waarden.
+        // Grote exports hebben opmaak tot ver onder de data; lees alleen
+        // het deel met echte waarden.
         ini_set('memory_limit', '512M');
         $blad = IOFactory::load($pad)->getActiveSheet();
-        $bereik = 'A1:' . $blad->getHighestDataColumn() . $blad->getHighestDataRow();
+        $bereik = 'A1:'.$blad->getHighestDataColumn()
+            .$blad->getHighestDataRow();
         $raster = $blad->rangeToArray($bereik, null, true, false, false);
 
         $kopIndex = 0;
         foreach (array_slice($raster, 0, 15) as $i => $regel) {
-            $cellen = array_map(fn ($c) => trim((string) $c), $regel);
-            if ($verplicht && ! array_diff($verplicht, $cellen)) {
+            if ($verplicht && ! array_diff($verplicht, self::cellen($regel))) {
                 $kopIndex = $i;
                 break;
             }
         }
 
-        $kop = array_map(fn ($c) => trim((string) $c), $raster[$kopIndex] ?? []);
+        $kop = self::cellen($raster[$kopIndex] ?? []);
         $rijen = [];
         foreach (array_slice($raster, $kopIndex + 1) as $regel) {
-            if (implode('', array_map(fn ($c) => trim((string) $c), $regel)) === '') {
-                continue;
+            if (! self::isLeeg($regel)) {
+                $rijen[] = self::rij($kop, $regel, trim: false);
             }
-            $rij = [];
-            foreach ($kop as $i => $naam) {
-                if ($naam !== '') {
-                    $rij[$naam] = self::waarde($regel[$i] ?? '');
-                }
-            }
-            $rijen[] = $rij;
         }
 
-        return ['kolommen' => array_values(array_filter($kop, fn ($k) => $k !== '')), 'rijen' => $rijen];
+        return ['kolommen' => self::namen($kop), 'rijen' => $rijen];
     }
 
-    // ===== MAX – Epic 3: grote bestanden (prijslijsten) regel voor regel lezen =====
+
     /**
-     * Leest een groot Excel- of CSV-bestand zonder alles tegelijk in het geheugen te houden.
-     * Roept $perRij aan met [kolomnaam => waarde] voor elke gevulde regel en geeft de kolomnamen terug.
-     * De kopregel is de eerste regel met de meeste gevulde cellen binnen de eerste 15 regels
-     * (leveranciers zetten soms een titel of datum boven de tabel).
+     * MAX – Epic 3: leest een groot Excel- of CSV-bestand regel voor regel.
+     * Roept $perRij aan met [kolom => waarde] per gevulde regel en geeft de
+     * kolomnamen terug. De kopregel is de regel met de meeste gevulde
+     * cellen binnen de eerste 15 (soms staat er een titel boven de tabel).
      *
      * @param  callable(array<string, mixed>): void  $perRij
      * @return array<int, string>
      */
-    public static function doorloop(string $pad, string $extensie, callable $perRij): array
-    {
+    public static function doorloop(
+        string $pad,
+        string $extensie,
+        callable $perRij,
+    ): array {
         @set_time_limit(0);
         ini_set('memory_limit', '2G');
 
         $kop = null;
         $buffer = [];
-        $geef = function (array $regel) use (&$kop, &$buffer, $perRij): void {
-            if (implode('', array_map(fn ($c) => trim((string) $c), $regel)) === '') {
+        $geef = function (array $regel) use (&$kop, &$buffer, $perRij) {
+            if (self::isLeeg($regel)) {
                 return;
             }
             if ($kop !== null) {
@@ -86,33 +84,34 @@ class Bestand
             }
         };
 
-        if (in_array(strtolower($extensie), ['csv', 'txt'], true)) {
+        $extensie = strtolower($extensie);
+        if (in_array($extensie, ['csv', 'txt'], true)) {
             self::doorloopCsv($pad, $geef);
-        } elseif (strtolower($extensie) !== 'xlsx' || ! self::doorloopXlsx($pad, $geef)) {
-            // Oud .xls-formaat, of een xlsx die we niet zelf kunnen openen: via PhpSpreadsheet in blokken.
+        } elseif ($extensie !== 'xlsx' || ! self::doorloopXlsx($pad, $geef)) {
+            // Oud .xls, of een xlsx die we niet zelf kunnen openen.
             self::doorloopExcel($pad, $geef);
         }
-        if ($kop === null) {
-            $kop = self::kiesKop($buffer, $perRij);
-        }
+        $kop ??= self::kiesKop($buffer, $perRij);
 
-        return array_values(array_filter($kop, fn ($k) => $k !== ''));
+        return self::namen($kop);
     }
 
-    /** CSV per regel lezen; scheidingsteken en tekenset (UTF-8 of Windows-1252) worden herkend. */
+
+    // MAX – Epic 3: CSV per regel; scheidingsteken en tekenset herkennen.
     private static function doorloopCsv(string $pad, callable $geef): void
     {
         $h = fopen($pad, 'rb');
-        $eerste = preg_replace('/^\xEF\xBB\xBF/', '', (string) fgets($h));
-        $tellingen = [';' => 0, ',' => 0, "\t" => 0, '|' => 0];
-        foreach ($tellingen as $teken => $_) {
+        $bom = "\xEF\xBB\xBF";
+        $eerste = (string) fgets($h);
+        $tellingen = [];
+        foreach ([';', ',', "\t", '|'] as $teken) {
             $tellingen[$teken] = substr_count($eerste, $teken);
         }
         arsort($tellingen);
         $scheiding = array_key_first($tellingen);
 
         rewind($h);
-        if (fread($h, 3) !== "\xEF\xBB\xBF") {
+        if (fread($h, 3) !== $bom) {
             rewind($h);
         }
         while (($regel = fgetcsv($h, null, $scheiding, '"', '')) !== false) {
@@ -120,18 +119,22 @@ class Bestand
                 continue;
             }
             if (! mb_check_encoding(implode('', $regel), 'UTF-8')) {
-                $regel = array_map(fn ($c) => mb_convert_encoding((string) $c, 'UTF-8', 'Windows-1252'), $regel);
+                $regel = array_map(
+                    fn ($c) => mb_convert_encoding(
+                        (string) $c, 'UTF-8', 'Windows-1252'
+                    ),
+                    $regel
+                );
             }
             $geef($regel);
         }
         fclose($h);
     }
 
-    /**
-     * Een .xlsx is een zip met XML. We lezen het eerste werkblad in één keer van voor naar achter
-     * (XMLReader), zodat ook een lijst met een miljoen regels weinig geheugen kost.
-     * Geeft false terug (zonder iets door te geven) als het bestand niet zo te openen is.
-     */
+
+    // MAX – Epic 3: een .xlsx is een zip met XML. Het eerste werkblad wordt
+    // van voor naar achter gelezen (XMLReader), dus ook een miljoen regels
+    // kost weinig geheugen. False als het bestand zo niet te openen is.
     private static function doorloopXlsx(string $pad, callable $geef): bool
     {
         $zip = new \ZipArchive();
@@ -144,37 +147,9 @@ class Bestand
 
             return false;
         }
+        $teksten = self::gedeeldeTeksten($zip);
 
-        // Gedeelde teksten: Excel bewaart elke tekst één keer en verwijst er vanuit de cellen naar.
-        $teksten = [];
-        if (($xml = $zip->getFromName('xl/sharedStrings.xml')) !== false) {
-            $r = new \XMLReader();
-            $r->XML($xml, null, LIBXML_PARSEHUGE | LIBXML_NONET);
-            $huidig = null;
-            $inUitspraak = false;
-            while ($r->read()) {
-                if ($r->nodeType === \XMLReader::ELEMENT) {
-                    if ($r->localName === 'si') {
-                        $huidig = '';
-                    } elseif ($r->localName === 'rPh') {
-                        $inUitspraak = true;   // fonetische hulptekst (Japans) overslaan
-                    } elseif ($r->localName === 't' && $huidig !== null && ! $inUitspraak) {
-                        $huidig .= $r->readString();
-                    }
-                } elseif ($r->nodeType === \XMLReader::END_ELEMENT) {
-                    if ($r->localName === 'si') {
-                        $teksten[] = $huidig;
-                        $huidig = null;
-                    } elseif ($r->localName === 'rPh') {
-                        $inUitspraak = false;
-                    }
-                }
-            }
-            $r->close();
-            unset($xml);
-        }
-
-        // Werkblad naar een tijdelijk bestand, zodat XMLReader het kan streamen.
+        // Werkblad naar een tijdelijk bestand, zodat XMLReader kan streamen.
         $tijdelijk = tempnam(sys_get_temp_dir(), 'blad');
         $in = $zip->getStream($blad);
         $uit = fopen($tijdelijk, 'wb');
@@ -194,11 +169,8 @@ class Bestand
                 if ($r->nodeType === \XMLReader::ELEMENT) {
                     switch ($r->localName) {
                         case 'row':
-                            $regel = [];
+                            $regel = $r->isEmptyElement ? null : [];
                             $kolom = -1;
-                            if ($r->isEmptyElement) {
-                                $regel = null;
-                            }
                             break;
                         case 'c':
                             $ref = $r->getAttribute('r');
@@ -209,14 +181,17 @@ class Bestand
                         case 'v':
                             $waarde = $r->readString();
                             break;
-                        case 't':   // inline tekst (t="inlineStr"), eventueel in meerdere stukjes
+                        case 't':   // inline tekst, soms in meerdere stukjes
                             $waarde = ($waarde ?? '').$r->readString();
                             break;
                     }
-                } elseif ($r->nodeType === \XMLReader::END_ELEMENT) {
-                    if ($r->localName === 'c' && $regel !== null && $waarde !== null) {
-                        $regel[$kolom] = self::celWaarde($type, $waarde, $teksten);
-                    } elseif ($r->localName === 'row' && $regel !== null) {
+                } elseif ($r->nodeType === \XMLReader::END_ELEMENT
+                    && $regel !== null) {
+                    if ($r->localName === 'c' && $waarde !== null) {
+                        $regel[$kolom] = self::celWaarde(
+                            $type, $waarde, $teksten
+                        );
+                    } elseif ($r->localName === 'row') {
                         $geef($regel);
                         $regel = null;
                     }
@@ -230,27 +205,73 @@ class Bestand
         return true;
     }
 
-    /** Pad van het eerste werkblad in de zip, via workbook.xml en de relaties. */
+
+    // MAX – Epic 3: Excel bewaart elke tekst één keer (sharedStrings.xml)
+    // en de cellen verwijzen ernaar.
+    private static function gedeeldeTeksten(\ZipArchive $zip): array
+    {
+        $xml = $zip->getFromName('xl/sharedStrings.xml');
+        if ($xml === false) {
+            return [];
+        }
+        $teksten = [];
+        $r = new \XMLReader();
+        $r->XML($xml, null, LIBXML_PARSEHUGE | LIBXML_NONET);
+        $huidig = null;
+        $inUitspraak = false;   // fonetische hulptekst (rPh) overslaan
+        while ($r->read()) {
+            $naam = $r->localName;
+            if ($r->nodeType === \XMLReader::ELEMENT) {
+                if ($naam === 'si') {
+                    $huidig = '';
+                } elseif ($naam === 'rPh') {
+                    $inUitspraak = true;
+                } elseif ($naam === 't' && $huidig !== null && ! $inUitspraak) {
+                    $huidig .= $r->readString();
+                }
+            } elseif ($r->nodeType === \XMLReader::END_ELEMENT) {
+                if ($naam === 'si') {
+                    $teksten[] = $huidig;
+                    $huidig = null;
+                } elseif ($naam === 'rPh') {
+                    $inUitspraak = false;
+                }
+            }
+        }
+        $r->close();
+
+        return $teksten;
+    }
+
+
+    // MAX – Epic 3: pad van het eerste werkblad, via workbook.xml.
     private static function eersteBlad(\ZipArchive $zip): ?string
     {
-        $werkmap = @simplexml_load_string((string) $zip->getFromName('xl/workbook.xml'));
-        $relaties = @simplexml_load_string((string) $zip->getFromName('xl/_rels/workbook.xml.rels'));
+        $lees = fn ($naam) => @simplexml_load_string(
+            (string) $zip->getFromName($naam)
+        );
+        $werkmap = $lees('xl/workbook.xml');
+        $relaties = $lees('xl/_rels/workbook.xml.rels');
         if (! $werkmap || ! $relaties || ! isset($werkmap->sheets->sheet[0])) {
             return null;
         }
-        $id = (string) ($werkmap->sheets->sheet[0]->attributes('r', true)['id'] ?? '');
+        $blad = $werkmap->sheets->sheet[0];
+        $id = (string) ($blad->attributes('r', true)['id'] ?? '');
         foreach ($relaties->Relationship as $relatie) {
             if ((string) $relatie['Id'] === $id) {
                 $doel = (string) $relatie['Target'];
 
-                return str_starts_with($doel, '/') ? ltrim($doel, '/') : 'xl/'.$doel;
+                return str_starts_with($doel, '/')
+                    ? ltrim($doel, '/')
+                    : 'xl/'.$doel;
             }
         }
 
         return null;
     }
 
-    /** "AB12" → 27 (kolomnummer vanaf 0). */
+
+    // MAX – Epic 3: "AB12" → 27 (kolomnummer vanaf 0).
     private static function kolomIndex(string $ref): int
     {
         $letters = strtoupper((string) preg_replace('/\d+$/', '', $ref));
@@ -262,16 +283,27 @@ class Bestand
         return $index - 1;
     }
 
-    private static function celWaarde(string $type, string $waarde, array $teksten): mixed
-    {
-        return match ($type) {
-            's' => $teksten[(int) $waarde] ?? '',
-            'n' => is_numeric($waarde) ? (preg_match('/^-?\d+$/', $waarde) && strlen($waarde) < 19 ? (int) $waarde : (float) $waarde) : $waarde,
-            default => $waarde,   // inlineStr, str (formule-uitkomst), b, e, d
-        };
+
+    // MAX – Epic 3: waarde van één xlsx-cel.
+    private static function celWaarde(
+        string $type,
+        string $waarde,
+        array $teksten,
+    ): mixed {
+        if ($type === 's') {
+            return $teksten[(int) $waarde] ?? '';
+        }
+        if ($type !== 'n' || ! is_numeric($waarde)) {
+            return $waarde;   // inlineStr, str (formule), b, e, d
+        }
+        $geheel = preg_match('/^-?\d+$/', $waarde) && strlen($waarde) < 19;
+
+        return $geheel ? (int) $waarde : (float) $waarde;
     }
 
-    /** Excel in blokken van 50.000 regels lezen, alleen waarden (geen opmaak), alleen het eerste werkblad. */
+
+    // MAX – Epic 3: Excel in blokken van 50.000 regels lezen, alleen
+    // waarden (geen opmaak) en alleen het eerste werkblad.
     private static function doorloopExcel(string $pad, callable $geef): void
     {
         $lezer = IOFactory::createReaderForFile($pad);
@@ -280,53 +312,65 @@ class Bestand
         $info = $lezer->listWorksheetInfo($pad)[0];
         $lezer->setLoadSheetsOnly([$info['worksheetName']]);
 
-        $filter = new class implements \PhpOffice\PhpSpreadsheet\Reader\IReadFilter
+        $filter = new class implements IReadFilter
         {
             public int $van = 1;
 
             public int $tot = 1;
 
-            public function readCell(string $columnAddress, int $row, string $worksheetName = ''): bool
-            {
+            public function readCell(
+                string $columnAddress,
+                int $row,
+                string $worksheetName = '',
+            ): bool {
                 return $row >= $this->van && $row <= $this->tot;
             }
         };
         $lezer->setReadFilter($filter);
 
         $blok = 50000;
-        for ($van = 1; $van <= max(1, (int) $info['totalRows']); $van += $blok) {
+        $totaal = (int) $info['totalRows'];
+        for ($van = 1; $van <= max(1, $totaal); $van += $blok) {
             $filter->van = $van;
-            $filter->tot = min($van + $blok - 1, (int) $info['totalRows']);
+            $filter->tot = min($van + $blok - 1, $totaal);
             $werkmap = $lezer->load($pad);
             $blad = $werkmap->getActiveSheet();
             $hoogste = min($filter->tot, $blad->getHighestDataRow());
             $gevuld = false;
             if ($hoogste >= $van) {
-                foreach ($blad->rangeToArray("A{$van}:{$info['lastColumnLetter']}{$hoogste}", null, true, false, false) as $regel) {
+                $bereik = "A{$van}:{$info['lastColumnLetter']}{$hoogste}";
+                $regels = $blad->rangeToArray(
+                    $bereik, null, true, false, false
+                );
+                foreach ($regels as $regel) {
                     $gevuld = true;
                     $geef($regel);
                 }
             }
             $werkmap->disconnectWorksheets();
             unset($werkmap, $blad);
-            // Een leeg blok betekent alleen nog opmaak onder de data: stoppen.
+            // Een leeg blok betekent alleen nog opmaak onder de data.
             if (! $gevuld && $van > 1) {
                 break;
             }
         }
     }
 
-    /** Kiest de kopregel uit de eerste regels en geeft de regels daaronder alsnog door. */
+
+    // MAX – Epic 3: kiest de kopregel uit de eerste regels en geeft de
+    // regels daaronder alsnog door.
     private static function kiesKop(array &$buffer, callable $perRij): array
     {
+        $gevuld = fn ($regel) => count(
+            array_filter(self::cellen($regel), fn ($c) => $c !== '')
+        );
         $beste = 0;
         foreach ($buffer as $i => $regel) {
-            $gevuld = count(array_filter($regel, fn ($c) => trim((string) $c) !== ''));
-            if ($gevuld > count(array_filter($buffer[$beste], fn ($c) => trim((string) $c) !== ''))) {
+            if ($gevuld($regel) > $gevuld($buffer[$beste])) {
                 $beste = $i;
             }
         }
-        $kop = array_map(fn ($c) => trim((string) $c), $buffer[$beste] ?? []);
+        $kop = self::cellen($buffer[$beste] ?? []);
         foreach (array_slice($buffer, $beste + 1) as $regel) {
             $perRij(self::rij($kop, $regel));
         }
@@ -335,23 +379,12 @@ class Bestand
         return $kop;
     }
 
-    private static function rij(array $kop, array $regel): array
-    {
-        $rij = [];
-        foreach ($kop as $i => $naam) {
-            if ($naam !== '') {
-                $rij[$naam] = self::waarde(is_string($regel[$i] ?? null) ? trim($regel[$i]) : ($regel[$i] ?? ''));
-            }
-        }
-
-        return $rij;
-    }
-    // ===== einde MAX =====
 
     /**
-     * Schrijft een werkmap met één of meer tabbladen.
+     * MAX – Epic 1 (US-1.2): schrijft een werkmap met één of meer tabbladen.
      *
-     * @param  array<string, array<int, array<int, mixed>>>  $tabbladen  [naam => regels, eerste regel is de kop]
+     * @param  array<string, array<int, array<int, mixed>>>  $tabbladen
+     *     [naam => regels], de eerste regel is de kop
      */
     public static function schrijf(array $tabbladen, string $pad): void
     {
@@ -363,18 +396,64 @@ class Bestand
             foreach ($regels as $r => $regel) {
                 foreach (array_values($regel) as $k => $waarde) {
                     $cel = [$k + 1, $r + 1];
-                    // Codes en barcodes blijven tekst, anders maakt Excel er een getal van (voorloopnullen weg).
-                    is_string($waarde) ? $blad->setCellValueExplicit($cel, $waarde, 's') : $blad->setCellValue($cel, $waarde);
+                    // Codes blijven tekst, anders vallen voorloopnullen weg.
+                    is_string($waarde)
+                        ? $blad->setCellValueExplicit($cel, $waarde, 's')
+                        : $blad->setCellValue($cel, $waarde);
                 }
             }
         }
         (new Xlsx($werkmap))->save($pad);
     }
 
-    /** Barcodes komen als 8.7E+12 uit Excel; daar maken we weer hele cijfers van. */
+
+    // MAX – Epic 1: één regel als [kolomnaam => waarde].
+    private static function rij(
+        array $kop,
+        array $regel,
+        bool $trim = true,
+    ): array {
+        $rij = [];
+        foreach ($kop as $i => $naam) {
+            if ($naam !== '') {
+                $waarde = $regel[$i] ?? '';
+                $rij[$naam] = self::waarde(
+                    $trim && is_string($waarde) ? trim($waarde) : $waarde
+                );
+            }
+        }
+
+        return $rij;
+    }
+
+
+    // MAX – Epic 1: alle cellen van een regel als getrimde tekst.
+    private static function cellen(array $regel): array
+    {
+        return array_map(fn ($c) => trim((string) $c), $regel);
+    }
+
+
+    // MAX – Epic 1: regel zonder enige waarde.
+    private static function isLeeg(array $regel): bool
+    {
+        return implode('', self::cellen($regel)) === '';
+    }
+
+
+    // MAX – Epic 1: kolomnamen zonder lege kolommen.
+    private static function namen(array $kop): array
+    {
+        return array_values(array_filter($kop, fn ($k) => $k !== ''));
+    }
+
+
+    // MAX – Epic 1: barcodes komen als 8.7E+12 uit Excel; maak er weer
+    // hele cijfers van.
     private static function waarde(mixed $waarde): mixed
     {
-        if (is_float($waarde) && floor($waarde) === $waarde && abs($waarde) >= 1e9) {
+        if (is_float($waarde) && floor($waarde) === $waarde
+            && abs($waarde) >= 1e9) {
             return number_format($waarde, 0, '', '');
         }
 

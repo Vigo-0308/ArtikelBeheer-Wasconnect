@@ -1,19 +1,16 @@
 <?php
 
+// MAX – basis: de startpagina stuurt door naar Importeren.
+
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    // MAX – basis: "/" gaat naar /importeren.
+    public function test_startpagina_gaat_naar_importeren(): void
     {
-        $response = $this->get('/');
-
-        $response->assertRedirect('/importeren');
+        $this->get('/')->assertRedirect('/importeren');
     }
 }
