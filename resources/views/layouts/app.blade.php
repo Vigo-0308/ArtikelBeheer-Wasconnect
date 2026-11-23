@@ -9,29 +9,45 @@
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
 <body>
+
+
+{{-- MAX – basis: welk bestand er nu geladen is --}}
 @php
-    $huidigeImport = \App\Models\Import::huidige();
+    $import = \App\Models\Import::huidige();
 @endphp
 <header class="top"><div class="wrap">
     <div class="brand">Artikelbeheer <span>Wasconnect</span></div>
     <div class="filestate">
-        @if ($huidigeImport)
-            <b>{{ $huidigeImport->bestandsnaam }}</b> · {{ $huidigeImport->artikelen()->count() }} artikelen
+        @if ($import)
+            <b>{{ $import->bestandsnaam }}</b>
+            · {{ $import->artikelen()->count() }} artikelen
         @else
             Geen bestand geladen
         @endif
     </div>
 </div></header>
 
+
+{{-- MAX – basis: de vier stappen --}}
+@php
+    $stappen = [
+        'import.create' => 'Importeren',
+        'artikelen.index' => 'Artikelen',
+        'prijslijst.index' => 'Prijslijst',
+        'export.index' => 'Exporteren',
+    ];
+@endphp
 <nav class="steps" aria-label="Stappen"><div class="wrap">
-    {{-- Een stap staat pas in het menu als de route bestaat, dus als die persoon zijn deel erin heeft gezet. --}}
-    @foreach ([['import.create', 'Importeren'], ['artikelen.index', 'Artikelen'], ['prijslijst.index', 'Prijslijst'], ['export.index', 'Exporteren']] as $i => [$route, $label])
-        @if (\Illuminate\Support\Facades\Route::has($route))
-            <a href="{{ route($route) }}" @if (request()->routeIs($route)) aria-current="page" @endif><span class="n">{{ $i + 1 }}</span>{{ $label }}</a>
-        @endif
+    @foreach ($stappen as $route => $label)
+        <a href="{{ route($route) }}"
+            @if (request()->routeIs($route)) aria-current="page" @endif>
+            <span class="n">{{ $loop->iteration }}</span>{{ $label }}
+        </a>
     @endforeach
 </div></nav>
 
+
+{{-- MAX – basis: meldingen en de inhoud van het scherm --}}
 <main><div class="wrap">
     @if (session('melding'))
         <div class="notice" role="status">{{ session('melding') }}</div>

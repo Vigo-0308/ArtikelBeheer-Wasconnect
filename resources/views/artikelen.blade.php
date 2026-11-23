@@ -1,50 +1,91 @@
-{{-- DENNIS – Epic 2 (US-2.1 t/m 2.3): scherm Artikelen. Vigo vult het aan; elk deel staat tussen comments met de naam. --}}
+{{-- DENNIS – Epic 2 (US-2.1 t/m 2.3): scherm Artikelen. --}}
 @extends('layouts.app')
 @section('titel', 'Artikelen')
 
 @section('inhoud')
+
+
+{{-- DENNIS – Epic 2: uitleg --}}
 <div>
     <h1>Artikelen controleren</h1>
-    <p class="lead">Elke regel is getoetst aan de spelregels van Wasconnect. Pas velden aan en sla de regel op, of neem een voorstel over. De Code blijft altijd zoals hij is.</p>
+    <p class="lead">
+        Elke regel is getoetst aan de spelregels van Wasconnect. Pas velden
+        aan en sla de regel op, of neem een voorstel over. De Code blijft
+        altijd zoals hij is.
+    </p>
 </div>
 
+
+{{-- DENNIS – Epic 2: cijfers --}}
+@php
+    $stats = [
+        'artikelen' => 'artikelen', 'meldingen' => 'met meldingen',
+        'omschrijving' => 'omschrijving', 'btw' => 'btw-code',
+        'leverancier' => 'leverancier', 'gewijzigd' => 'gewijzigd',
+    ];
+@endphp
 <div class="panel">
     <div class="stats">
-        <div class="stat"><b>{{ $cijfers['artikelen'] }}</b><span>artikelen</span></div>
-        <div class="stat"><b>{{ $cijfers['meldingen'] }}</b><span>met meldingen</span></div>
-        <div class="stat"><b>{{ $cijfers['omschrijving'] }}</b><span>omschrijving</span></div>
-        <div class="stat"><b>{{ $cijfers['btw'] }}</b><span>btw-code</span></div>
-        <div class="stat"><b>{{ $cijfers['leverancier'] }}</b><span>leverancier</span></div>
-        <div class="stat"><b>{{ $cijfers['gewijzigd'] }}</b><span>gewijzigd</span></div>
+        @foreach ($stats as $sleutel => $label)
+            <div class="stat">
+                <b>{{ $cijfers[$sleutel] }}</b><span>{{ $label }}</span>
+            </div>
+        @endforeach
     </div>
     <div class="row">
-        <form method="post" action="{{ route('artikelen.verbeter') }}">@csrf
-            <button type="submit" @disabled(! $cijfers['te_verbeteren'])>Alle omschrijvingen verbeteren ({{ $cijfers['te_verbeteren'] }})</button>
+        {{-- DENNIS – Epic 2 (US-2.2): alle omschrijvingen verbeteren --}}
+        <form method="post" action="{{ route('artikelen.verbeter') }}">
+            @csrf
+            <button type="submit" @disabled(! $cijfers['te_verbeteren'])>
+                Alle omschrijvingen verbeteren
+                ({{ $cijfers['te_verbeteren'] }})
+            </button>
         </form>
-        {{-- ===== MAX – Epic 2 (US-2.3): knop alle artikelgroepen overnemen ===== --}}
-        <form method="post" action="{{ route('artikelen.groepen') }}">@csrf
-            <button type="submit" @disabled(! $cijfers['artikelgroep'])>Alle artikelgroepen overnemen ({{ $cijfers['artikelgroep'] }})</button>
+
+        {{-- MAX – Epic 2 (US-2.3): alle artikelgroepen overnemen --}}
+        <form method="post" action="{{ route('artikelen.groepen') }}">
+            @csrf
+            <button type="submit" @disabled(! $cijfers['artikelgroep'])>
+                Alle artikelgroepen overnemen ({{ $cijfers['artikelgroep'] }})
+            </button>
         </form>
-        {{-- ===== einde MAX ===== --}}
-        {{-- ===== VIGO – Epic 4 (US-4.3): knop btw-code overal VH ===== --}}
-        <form method="post" action="{{ route('artikelen.btw') }}">@csrf
-            <button type="submit" @disabled(! $cijfers['btw'])>Btw-code verkoop overal VH ({{ $cijfers['btw'] }})</button>
+
+        {{-- VIGO – Epic 4 (US-4.3): btw-code overal VH --}}
+        <form method="post" action="{{ route('artikelen.btw') }}">
+            @csrf
+            <button type="submit" @disabled(! $cijfers['btw'])>
+                Btw-code verkoop overal VH ({{ $cijfers['btw'] }})
+            </button>
         </form>
-        {{-- ===== einde VIGO ===== --}}
-        {{-- ===== MAX – Epic 3: naar de lijst met onbekende leverancierscodes ===== --}}
-        <a class="btn" href="{{ route('artikelen.leveranciers') }}">Onbekende leverancierscodes bekijken</a>
-        {{-- ===== einde MAX ===== --}}
+
+        {{-- MAX – Epic 3: naar de onbekende leverancierscodes --}}
+        <a class="btn" href="{{ route('artikelen.leveranciers') }}">
+            Onbekende leverancierscodes bekijken
+        </a>
     </div>
 </div>
 
+
+{{-- DENNIS – Epic 2 (US-2.1): zoeken en filteren --}}
+@php
+    $filters = [
+        'alle' => 'Alle artikelen', 'meldingen' => 'Met meldingen',
+        'omschrijving' => 'Omschrijving', 'btw' => 'Btw-code',
+        'leverancier' => 'Leverancier', 'artikelgroep' => 'Artikelgroep',
+        'gewijzigd' => 'Gewijzigd',
+    ];
+@endphp
 <form class="row" method="get" action="{{ route('artikelen.index') }}">
     <label class="f grow">Zoeken
-        <input type="search" name="q" placeholder="Code, omschrijving, zoekcode of barcode" value="{{ request('q') }}">
+        <input type="search" name="q" value="{{ request('q') }}"
+            placeholder="Code, omschrijving, zoekcode of barcode">
     </label>
     <label class="f">Toon
         <select name="toon">
-            @foreach (['alle' => 'Alle artikelen', 'meldingen' => 'Met meldingen', 'omschrijving' => 'Omschrijving', 'btw' => 'Btw-code', 'leverancier' => 'Leverancier', 'artikelgroep' => 'Artikelgroep', 'gewijzigd' => 'Gewijzigd'] as $waarde => $label)
-                <option value="{{ $waarde }}" @selected(request('toon', 'alle') === $waarde)>{{ $label }}</option>
+            @foreach ($filters as $waarde => $label)
+                <option value="{{ $waarde }}"
+                    @selected(request('toon', 'alle') === $waarde)
+                >{{ $label }}</option>
             @endforeach
         </select>
     </label>
@@ -52,21 +93,29 @@
         <select name="leverancier">
             <option value="">Alle</option>
             @foreach ($leverancierCodes as $code)
-                <option value="{{ $code }}" @selected(request('leverancier') === (string) $code)>{{ $leveranciers[$code] ?? 'Onbekend' }} ({{ $code }})</option>
+                <option value="{{ $code }}"
+                    @selected(request('leverancier') === (string) $code)
+                >{{ $leveranciers[$code] ?? 'Onbekend' }} ({{ $code }})</option>
             @endforeach
         </select>
     </label>
     <label class="f">&nbsp;<button type="submit">Filteren</button></label>
 </form>
 
+
+{{-- DENNIS – Epic 2 (US-2.1 t/m 2.3): tabel met artikelen --}}
+@php
+    $bedrag = fn ($b) => \App\Services\Bedrag::toon($b);
+@endphp
 <div class="tablebox">
     <table>
         <thead>
             <tr>
-                <th>Code</th><th>Omschrijving</th><th>Leverancier</th><th>Artikelgroep</th>
-                {{-- ===== VIGO – Epic 4: kolomkoppen prijzen en btw ===== --}}
-                <th class="num">Inkoop</th><th class="num">Verkoop</th><th>Btw vk</th>
-                {{-- ===== einde VIGO ===== --}}
+                <th>Code</th><th>Omschrijving</th><th>Leverancier</th>
+                <th>Artikelgroep</th>
+                {{-- VIGO – Epic 4: prijzen en btw --}}
+                <th class="num">Inkoop</th><th class="num">Verkoop</th>
+                <th>Btw vk</th>
                 <th>Meldingen</th><th></th>
             </tr>
         </thead>
@@ -74,90 +123,145 @@
         @forelse ($artikelen as $artikel)
             @php
                 $rij = $artikel->huidig;
-                $omschrijving = trim((string) ($rij['Omschrijving'] ?? ''));
-                $lev = trim((string) ($rij['Leveranciercode'] ?? ''));
+                $controle = $artikel->controle;
+                $omschrijving = $artikel->veld('Omschrijving');
+                $lengte = mb_strlen($omschrijving);
+                $voorstel = $controle['voorstel'];
+                $lev = $artikel->veld('Leveranciercode');
                 $formulier = 'artikel-'.$artikel->id;
+                $kleur = [
+                    'fout' => 'err', 'let-op' => 'warn', 'info' => 'info',
+                ];
+                $groep = $rij['Artikelgroep'] ?? '';
+                $voorstelUrl = route('artikelen.voorstel', $artikel);
+                $groepUrl = route('artikelen.groep', $artikel);
             @endphp
-            <tr class="{{ $artikel->isGewijzigd() ? 'changed' : '' }}">
-                <td class="mono" title="Code mag niet gewijzigd worden">{{ $artikel->code }}</td>
+            <tr @class(['changed' => $artikel->isGewijzigd()])>
+                <td class="mono" title="Code mag niet gewijzigd worden">
+                    {{ $artikel->code }}
+                </td>
+
+                {{-- DENNIS – Epic 2 (US-2.1, US-2.2): omschrijving --}}
                 <td class="desc">
-                    <input type="text" form="{{ $formulier }}" name="omschrijving" aria-label="Omschrijving {{ $artikel->code }}" value="{{ $omschrijving }}">
+                    <input type="text" form="{{ $formulier }}"
+                        name="omschrijving" value="{{ $omschrijving }}"
+                        aria-label="Omschrijving {{ $artikel->code }}">
                     <div class="sub">
-                        <span class="{{ mb_strlen($omschrijving) > $max ? 'over60' : '' }}">{{ mb_strlen($omschrijving) }}/{{ $max }}</span>
-                        @if ($artikel->controle['voorstel'] !== $omschrijving)
-                            <span>Voorstel: <span class="new">{{ $artikel->controle['voorstel'] }}</span> ({{ mb_strlen($artikel->controle['voorstel']) }})</span>
-                            <form class="inline" method="post" action="{{ route('artikelen.voorstel', $artikel) }}">@csrf
-                                <button class="small" type="submit">Overnemen</button>
+                        <span @class(['over60' => $lengte > $max])>
+                            {{ $lengte }}/{{ $max }}
+                        </span>
+                        @if ($voorstel !== $omschrijving)
+                            <span>
+                                Voorstel:
+                                <span class="new">{{ $voorstel }}</span>
+                                ({{ mb_strlen($voorstel) }})
+                            </span>
+                            <form class="inline" method="post"
+                                action="{{ $voorstelUrl }}">
+                                @csrf
+                                <button class="small" type="submit">
+                                    Overnemen
+                                </button>
                             </form>
                         @endif
                     </div>
                 </td>
+
+                {{-- TIM – Epic 3: leverancier --}}
                 <td>
                     @if ($lev !== '')
-                        {{ $leveranciers[$lev] ?? 'Onbekend' }} <span class="mono">{{ $lev }}</span>
+                        {{ $leveranciers[$lev] ?? 'Onbekend' }}
+                        <span class="mono">{{ $lev }}</span>
                     @else
-                        <span style="color:var(--muted)">geen</span>
+                        <span class="muted">geen</span>
                     @endif
                 </td>
+
+                {{-- DENNIS – Epic 2 (US-2.3): artikelgroep --}}
                 <td>
                     @if ($artikel->nieuwe_artikelgroep)
-                        <span class="del">{{ $rij['Artikelgroep'] ?? '' }}</span>
+                        <span class="del">{{ $groep }}</span>
                         <div class="sub">
-                            <span class="new">{{ $artikel->nieuwe_artikelgroep }}</span>
-                            <form class="inline" method="post" action="{{ route('artikelen.groep', $artikel) }}">@csrf
+                            <span class="new">
+                                {{ $artikel->nieuwe_artikelgroep }}
+                            </span>
+                            <form class="inline" method="post"
+                                action="{{ $groepUrl }}">
+                                @csrf
                                 <input type="hidden" name="ongedaan" value="1">
-                                <button class="small" type="submit">Ongedaan</button>
+                                <button class="small" type="submit">
+                                    Ongedaan
+                                </button>
                             </form>
                         </div>
                     @else
-                        {{ $rij['Artikelgroep'] ?? '' }}
-                        @if ($artikel->controle['groep'] !== '')
-                            <div class="sub">Voorstel: <span class="new">{{ $artikel->controle['groep'] }}</span>
-                                <form class="inline" method="post" action="{{ route('artikelen.groep', $artikel) }}">@csrf
-                                    <button class="small" type="submit">Overnemen</button>
+                        {{ $groep }}
+                        @if ($controle['groep'] !== '')
+                            <div class="sub">
+                                Voorstel:
+                                <span class="new">
+                                    {{ $controle['groep'] }}
+                                </span>
+                                <form class="inline" method="post"
+                                    action="{{ $groepUrl }}">
+                                    @csrf
+                                    <button class="small" type="submit">
+                                        Overnemen
+                                    </button>
                                 </form>
                             </div>
                         @endif
                     @endif
                 </td>
-                {{-- ===== VIGO – Epic 4 (US-4.2, US-4.3): prijzen en btw-code aanpassen ===== --}}
-                <td class="price num"><input type="text" inputmode="decimal" form="{{ $formulier }}" name="inkoopprijs" aria-label="Inkoopprijs" value="{{ \App\Services\Bedrag::toon($rij['Inkoopprijs'] ?? '') }}"></td>
-                <td class="price num"><input type="text" inputmode="decimal" form="{{ $formulier }}" name="verkoopprijs" aria-label="Verkoopprijs" value="{{ \App\Services\Bedrag::toon($rij['Verkoopprijs'] ?? '') }}"></td>
-                <td class="btw"><input type="text" form="{{ $formulier }}" name="btw_verkoop" aria-label="Btw-code verkoop" value="{{ $rij['Btw-code: Verkoop'] ?? '' }}"></td>
-                {{-- ===== einde VIGO ===== --}}
+
+                {{-- VIGO – Epic 4 (US-4.2, US-4.3): prijzen en btw-code --}}
+                @foreach (['inkoopprijs' => 'Inkoopprijs',
+                    'verkoopprijs' => 'Verkoopprijs'] as $naam => $veld)
+                    <td class="price num">
+                        <input type="text" inputmode="decimal"
+                            form="{{ $formulier }}" name="{{ $naam }}"
+                            aria-label="{{ $veld }}"
+                            value="{{ $bedrag($rij[$veld] ?? '') }}">
+                    </td>
+                @endforeach
+                <td class="btw">
+                    <input type="text" form="{{ $formulier }}"
+                        name="btw_verkoop" aria-label="Btw-code verkoop"
+                        value="{{ $rij['Btw-code: Verkoop'] ?? '' }}">
+                </td>
+
+                {{-- DENNIS – Epic 2: meldingen en opslaan --}}
                 <td>
                     <div class="chips">
-                        @forelse ($artikel->controle['meldingen'] as $melding)
-                            <span class="chip {{ ['fout' => 'err', 'let-op' => 'warn', 'info' => 'info'][$melding['soort']] }}">{{ $melding['tekst'] }}</span>
+                        @forelse ($controle['meldingen'] as $melding)
+                            <span class="chip {{ $kleur[$melding['soort']] }}">
+                                {{ $melding['tekst'] }}
+                            </span>
                         @empty
                             <span class="chip ok">In orde</span>
                         @endforelse
                     </div>
                 </td>
                 <td>
-                    <form id="{{ $formulier }}" method="post" action="{{ route('artikelen.update', $artikel) }}">@csrf @method('PUT')
+                    <form id="{{ $formulier }}" method="post"
+                        action="{{ route('artikelen.update', $artikel) }}">
+                        @csrf @method('PUT')
                         <button class="small" type="submit">Opslaan</button>
                     </form>
                 </td>
             </tr>
         @empty
-            <tr><td colspan="9" class="empty">Geen artikelen met dit filter.</td></tr>
+            <tr>
+                <td colspan="9" class="empty">
+                    Geen artikelen met dit filter.
+                </td>
+            </tr>
         @endforelse
         </tbody>
     </table>
 </div>
 
-<div class="pager">
-    <span>{{ $artikelen->total() }} artikelen · pagina {{ $artikelen->currentPage() }} van {{ $artikelen->lastPage() }}</span>
-    @if ($artikelen->onFirstPage())
-        <button type="button" disabled>Vorige</button>
-    @else
-        <a class="btn" href="{{ $artikelen->previousPageUrl() }}">Vorige</a>
-    @endif
-    @if ($artikelen->hasMorePages())
-        <a class="btn" href="{{ $artikelen->nextPageUrl() }}">Volgende</a>
-    @else
-        <button type="button" disabled>Volgende</button>
-    @endif
-</div>
+
+{{-- DENNIS – Epic 2: bladeren --}}
+@include('partials.pager', ['pagina' => $artikelen, 'wat' => 'artikelen'])
 @endsection

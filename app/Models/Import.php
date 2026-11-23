@@ -13,12 +13,15 @@ class Import extends Model
 
     protected $casts = ['kolommen' => 'array'];
 
+
+    // MAX – Epic 1: de artikelen uit dit bestand.
     public function artikelen(): HasMany
     {
         return $this->hasMany(Artikel::class);
     }
 
-    /** De tool werkt altijd met het laatst geïmporteerde bestand. */
+
+    // MAX – Epic 1: de tool werkt altijd met het laatst geïmporteerde bestand.
     public static function huidige(): ?self
     {
         return static::latest('id')->first();

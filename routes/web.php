@@ -1,43 +1,61 @@
 <?php
 
-// Routes van Artikelbeheer Wasconnect.
+// MAX – basis: routes van Artikelbeheer Wasconnect.
 
-use App\Http\Controllers\ArtikelController;
-use App\Http\Controllers\ExportController;
-use App\Http\Controllers\ImportController;
-use App\Http\Controllers\PrijslijstController;
+use App\Http\Controllers\ArtikelController as Artikel;
+use App\Http\Controllers\ExportController as Export;
+use App\Http\Controllers\ImportController as Import;
+use App\Http\Controllers\PrijslijstController as Prijslijst;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/importeren');
 
-// ===== MAX – Epic 1 (US-1.1, US-1.4): importeren =====
-Route::get('/importeren', [ImportController::class, 'create'])->name('import.create');
-Route::post('/importeren', [ImportController::class, 'store'])->name('import.store');
 
-// ===== MAX – Epic 1 (US-1.2): exporteren =====
-Route::get('/exporteren', [ExportController::class, 'index'])->name('export.index');
-Route::get('/exporteren/download', [ExportController::class, 'download'])->name('export.download');
-// ===== einde MAX =====
+// MAX – Epic 1 (US-1.1, US-1.2, US-1.4): importeren en exporteren
+Route::get('/importeren', [Import::class, 'create'])->name('import.create');
+Route::post('/importeren', [Import::class, 'store'])->name('import.store');
+Route::get('/exporteren', [Export::class, 'index'])->name('export.index');
+Route::get('/exporteren/download', [Export::class, 'download'])
+    ->name('export.download');
 
-// ===== DENNIS – Epic 2 (US-2.1 t/m 2.3): artikelen controleren en bewerken =====
-Route::get('/artikelen', [ArtikelController::class, 'index'])->name('artikelen.index');
-Route::post('/artikelen/omschrijvingen-verbeteren', [ArtikelController::class, 'verbeterAlles'])->name('artikelen.verbeter');
-Route::get('/artikelen/onbekende-leveranciers', [ArtikelController::class, 'onbekendeLeveranciers'])->name('artikelen.leveranciers'); // MAX
-Route::delete('/artikelen/onbekende-leveranciers', [ArtikelController::class, 'verwijderOnbekendeLeveranciers'])->name('artikelen.leveranciers.verwijderen'); // MAX
-Route::post('/artikelen/artikelgroepen-overnemen',[ArtikelController::class, 'groepAlles'])->name('artikelen.groepen'); // MAX
-Route::put('/artikelen/{artikel}',[ArtikelController::class, 'update'])->name('artikelen.update');
-Route::post('/artikelen/{artikel}/voorstel', [ArtikelController::class, 'voorstel'])->name('artikelen.voorstel');
-Route::post('/artikelen/{artikel}/groep', [ArtikelController::class, 'groep'])->name('artikelen.groep');
-// ===== einde DENNIS =====
 
-// ===== TIM – Epic 3 (US-3.1 t/m 3.4): prijslijst van een leverancier =====
-Route::get('/prijslijst', [PrijslijstController::class, 'index'])->name('prijslijst.index');
-Route::post('/prijslijst', [PrijslijstController::class, 'store'])->name('prijslijst.store');
-Route::post('/prijslijst/instellen', [PrijslijstController::class, 'instellen'])->name('prijslijst.instellen');
-Route::post('/prijslijst/overnemen', [PrijslijstController::class, 'overnemen'])->name('prijslijst.overnemen');
-Route::delete('/prijslijst', [PrijslijstController::class, 'destroy'])->name('prijslijst.destroy');
-// ===== einde TIM =====
+// DENNIS – Epic 2 (US-2.1 t/m 2.3): artikelen controleren en bewerken
+Route::prefix('artikelen')->name('artikelen.')->group(function () {
+    Route::get('/', [Artikel::class, 'index'])->name('index');
+    Route::post('/omschrijvingen-verbeteren', [Artikel::class, 'verbeterAlles'])
+        ->name('verbeter');
+    Route::put('/{artikel}', [Artikel::class, 'update'])->name('update');
+    Route::post('/{artikel}/voorstel', [Artikel::class, 'voorstel'])
+        ->name('voorstel');
+    Route::post('/{artikel}/groep', [Artikel::class, 'groep'])->name('groep');
+});
 
-// ===== VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten =====
-Route::post('/artikelen/btw-verkoop', [ArtikelController::class, 'btwAlles'])->name('artikelen.btw');
-// ===== einde VIGO =====
+
+// MAX – Epic 2 (US-2.3) en Epic 3: artikelgroepen en onbekende leveranciers
+Route::prefix('artikelen')->name('artikelen.')->group(function () {
+    Route::post('/artikelgroepen-overnemen', [Artikel::class, 'groepAlles'])
+        ->name('groepen');
+    Route::get('/onbekende-leveranciers', [
+        Artikel::class, 'onbekendeLeveranciers',
+    ])->name('leveranciers');
+    Route::delete('/onbekende-leveranciers', [
+        Artikel::class, 'verwijderOnbekendeLeveranciers',
+    ])->name('leveranciers.verwijderen');
+});
+
+
+// VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten
+Route::post('/artikelen/btw-verkoop', [Artikel::class, 'btwAlles'])
+    ->name('artikelen.btw');
+
+
+// TIM – Epic 3 (US-3.1 t/m 3.4): prijslijsten van leveranciers
+Route::prefix('prijslijst')->name('prijslijst.')->group(function () {
+    Route::get('/', [Prijslijst::class, 'index'])->name('index');
+    Route::post('/', [Prijslijst::class, 'store'])->name('store');
+    Route::delete('/', [Prijslijst::class, 'destroy'])->name('destroy');
+    Route::post('/instellen', [Prijslijst::class, 'instellen'])
+        ->name('instellen');
+    Route::post('/overnemen', [Prijslijst::class, 'overnemen'])
+        ->name('overnemen');
+});

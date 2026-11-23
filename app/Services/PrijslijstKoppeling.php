@@ -1,55 +1,74 @@
 <?php
 
-// TIM – Epic 3 (US-3.2, US-3.3, US-3.4): prijslijst koppelen en prijsverschillen vinden.
-// MAX – Epic 3: koppelmethodes per leverancier, alleen artikelen van die leverancier, en regel voor regel.
+// TIM – Epic 3 (US-3.2 t/m 3.4): koppelt regels uit een prijslijst aan onze
+// artikelen en laat zien waar de inkoop- of adviesprijs afwijkt.
+// MAX – Epic 3: koppelmethodes per leverancier, en regel voor regel.
+//
+// Koppelmethodes (instelling "methode"):
+//  - gelijk: kolom uit de lijst = Exact-veld (hoofdletters/spaties tellen
+//            niet mee).
+//  - begin:  cijfers van het Exact-veld (tot de eerste . of /) zijn het
+//            begin van de cijfers in de lijst. Blåkläder:
+//            BKL-175018329900b ↔ 175018329900D96; Ballyclare: 12708/230.
+//  - model:  modelnummer + maat uit de Exact-code, kleur uit de lijst staat
+//            in de omschrijving. Tricorp: 33-101001n.3XL ↔ 101001/Navy/3XL.
+//  - kopje:  geen artikelcode per regel; de modelcode staat in een
+//            tussenkopje ("… - OVK2KL"). Bestex: 1116-OVK2KLz.46 ↔ kopje
+//            OVK2KL, regel "Overall zwart/grijs".
+// Elk artikel wordt hooguit één keer gekoppeld (aan de eerste passende
+// regel).
 
 namespace App\Services;
 
-/**
- * Epic 3: koppelt regels uit een prijslijst van een leverancier aan onze artikelen
- * en laat zien waar de inkoop- of adviesprijs afwijkt.
- *
- * Koppelmethodes (instelling "methode"):
- *  - gelijk: kolom uit de lijst is gelijk aan het Exact-veld (hoofdletters en spaties tellen niet mee).
- *  - begin:  de cijfers van het Exact-veld (tot de eerste . of /) zijn het begin van de cijfers in de lijst.
- *            Voorbeeld Blåkläder: BKL-175018329900b ↔ 175018329900D96; Ballyclare: 12708/230 ↔ 12708.
- *  - model:  modelnummer + maat uit de Exact-code, en de kleur uit de lijst staat in de omschrijving.
- *            Voorbeeld Tricorp: 33-101001n.3XL "T145 T-shirt navy maat 3XL" ↔ 101001 / Navy / 3XL.
- *  - kopje:  lijst zonder artikelcodes per regel; de modelcode staat in een tussenkopje ("… - OVK2KL").
- *            Een Exact-artikel past als de code met die modelcode begint (of, bij alleen cijfers, ermee eindigt)
- *            en het producttype en de kleur van de regel in de omschrijving staan. Voorbeeld Bestex:
- *            1116-OVK2KLz.46 "Overall 100% katoen OVK2KL zwart/grijs maat 46" ↔ kopje OVK2KL, regel "Overall zwart/grijs".
- * Elk artikel wordt hooguit één keer gekoppeld (aan de eerste passende regel).
- */
+use Illuminate\Support\Str;
+
 class PrijslijstKoppeling
 {
     /**
-     * @param  array<int, array<string, mixed>>  $prijsregels  rijen uit de prijslijst
-     * @param  array<int|string, array<string, mixed>>  $artikelen  [artikel-id => huidige rij]
-     * @param  array{sleutel: string, veld: string, voorvoegsel: string, eerste_tekens: int, inkoop: string, advies: string}  $instelling
+     * TIM – Epic 3: alle uitkomsten in één array.
+     *
+     * @param  array<int, array<string, mixed>>  $prijsregels
+     * @param  array<int|string, array<string, mixed>>  $artikelen
+     *     [artikel-id => huidige rij]
      * @return array<int, array<string, mixed>>
      */
-    public function vergelijk(array $prijsregels, array $artikelen, array $instelling): array
-    {
-        return iterator_to_array($this->regels($prijsregels, $artikelen, $instelling), false);
+    public function vergelijk(
+        array $prijsregels,
+        array $artikelen,
+        array $instelling,
+    ): array {
+        $regels = $this->regels($prijsregels, $artikelen, $instelling);
+
+        return iterator_to_array($regels, false);
     }
 
+
     /**
-     * Hetzelfde als vergelijk(), maar regel voor regel, zodat ook een prijslijst
-     * met honderdduizenden regels niet in één keer in het geheugen hoeft.
+     * MAX – Epic 3: zoals vergelijk(), maar regel voor regel, zodat een
+     * lijst met honderdduizenden regels niet in één keer in het geheugen
+     * hoeft.
      *
      * @param  iterable<array<string, mixed>>  $prijsregels
      * @return \Generator<int, array<string, mixed>>
      */
-    public function regels(iterable $prijsregels, array $artikelen, array $instelling): \Generator
-    {
+    public function regels(
+        iterable $prijsregels,
+        array $artikelen,
+        array $instelling,
+    ): \Generator {
         $methode = $instelling['methode'] ?? 'gelijk';
         $leverancier = (string) ($instelling['leverancier'] ?? '');
         if ($leverancier !== '') {
-            $artikelen = array_filter($artikelen, fn ($rij) => trim((string) ($rij['Leveranciercode'] ?? '')) === $leverancier);
+            $artikelen = array_filter(
+                $artikelen,
+                fn ($rij) => trim((string) ($rij['Leveranciercode'] ?? ''))
+                    === $leverancier
+            );
         }
         if ($methode === 'kopje') {
-            yield from $this->regelsMetKopjes($prijsregels, $artikelen, $instelling);
+            yield from $this->regelsMetKopjes(
+                $prijsregels, $artikelen, $instelling
+            );
 
             return;
         }
@@ -60,51 +79,57 @@ class PrijslijstKoppeling
             $sleutel = trim((string) ($regel[$instelling['sleutel']] ?? ''));
             if ($methode === 'gelijk') {
                 if ($instelling['eerste_tekens'] > 0) {
-                    $sleutel = mb_substr($sleutel, 0, (int) $instelling['eerste_tekens']);
+                    $sleutel = mb_substr(
+                        $sleutel, 0, (int) $instelling['eerste_tekens']
+                    );
                 }
-                $sleutel = $sleutel === '' ? '' : $instelling['voorvoegsel'].$sleutel;
+                if ($sleutel !== '') {
+                    $sleutel = $instelling['voorvoegsel'].$sleutel;
+                }
             }
             $ids = $this->zoek($regel, $sleutel, $index, $instelling, $methode);
-            $inkoop = $instelling['inkoop'] !== '' ? Bedrag::lees($regel[$instelling['inkoop']] ?? '') : null;
-            $advies = $instelling['advies'] !== '' ? Bedrag::lees($regel[$instelling['advies']] ?? '') : null;
+            $inkoop = self::prijs($regel, $instelling['inkoop']);
+            $advies = self::prijs($regel, $instelling['advies']);
 
-            $nieuw = array_values(array_filter($ids, fn ($id) => ! isset($gekoppeld[$id])));
+            $nieuw = array_filter($ids, fn ($id) => ! isset($gekoppeld[$id]));
             if ($nieuw === []) {
-                // Geen artikel, of alleen artikelen die al aan een eerdere regel (bijv. andere maat) hangen.
-                yield $this->uitkomst($sleutel, null, null, $inkoop, $advies, $ids !== []);
+                // Geen artikel, of alleen artikelen die al aan een eerdere
+                // regel (bijv. andere maat) hangen.
+                yield $this->uitkomst(
+                    $sleutel, null, null, $inkoop, $advies, $ids !== []
+                );
 
                 continue;
             }
             foreach ($nieuw as $id) {
                 $gekoppeld[$id] = true;
-                yield $this->uitkomst($sleutel, $id, $artikelen[$id], $inkoop, $advies, false);
+                yield $this->uitkomst(
+                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false
+                );
             }
         }
     }
 
-    /**
-     * Methode "kopje". Werkt per artikel (welke regel past het best), dus de lijst gaat wel in zijn geheel
-     * in het geheugen; zulke lijsten (Bestex) zijn klein. Kopjes zelf komen niet in de uitkomst.
-     */
-    private function regelsMetKopjes(iterable $prijsregels, array $artikelen, array $instelling): \Generator
-    {
-        $kolom = $instelling['sleutel'];
-        $modelcode = fn (string $tekst) => preg_match('/-\s*([A-Za-z]*\d[A-Za-z0-9]{2,})\s*$/', $tekst, $m) ? strtolower($m[1]) : '';
 
-        // 1. Regels doorlopen; het eerste model staat in de kolomnaam zelf (die kwam uit het eerste kopje).
+    // MAX – Epic 3: methode "kopje". Werkt per artikel (welke regel past
+    // het best), dus de lijst gaat in zijn geheel in het geheugen; zulke
+    // lijsten (Bestex) zijn klein. Kopjes komen niet in de uitkomst.
+    private function regelsMetKopjes(
+        iterable $prijsregels,
+        array $artikelen,
+        array $instelling,
+    ): \Generator {
+        $kolom = $instelling['sleutel'];
+        $modelcode = fn (string $tekst) => preg_match(
+            '/-\s*([A-Za-z]*\d[A-Za-z0-9]{2,})\s*$/', $tekst, $m
+        ) ? strtolower($m[1]) : '';
+
+        // 1. Regels doorlopen; het eerste model staat in de kolomnaam zelf.
         $model = $modelcode($kolom);
         $regels = [];
         foreach ($prijsregels as $regel) {
-            // Een kopje herhaalt de kolomnamen ("Maten", "Prijs excl. BTW").
-            $isKopje = false;
-            foreach ($regel as $naam => $waarde) {
-                if ($naam !== $kolom && is_string($waarde) && trim($waarde) === $naam) {
-                    $isKopje = true;
-                    break;
-                }
-            }
             $tekst = trim((string) ($regel[$kolom] ?? ''));
-            if ($isKopje) {
+            if ($this->isKopje($regel, $kolom)) {
                 $model = $modelcode($tekst);
 
                 continue;
@@ -122,31 +147,7 @@ class PrijslijstKoppeling
         // 2. Per artikel de best passende regel zoeken.
         $beste = [];   // regelnummer => [artikel-ids]
         foreach ($artikelen as $id => $rij) {
-            $deel = strtolower((string) preg_replace(['/^(?:\d+>)*[^-]*-/', '/\..*$/'], '', (string) ($rij[$instelling['veld']] ?? '')));
-            $omschrijving = self::plat((string) ($rij['Omschrijving'] ?? ''));
-            if (strlen($deel) < 4) {
-                continue;
-            }
-            $winnaar = null;
-            $score = 0;
-            foreach ($regels as $nr => $r) {
-                if ($r['model'] === '' || $r['kleur'] === '' || ! str_contains($omschrijving, $r['product'])) {
-                    continue;
-                }
-                $kleurPast = false;
-                foreach (self::kleurvarianten($r['kleur']) as $variant) {
-                    $kleurPast = $kleurPast || str_contains($omschrijving, $variant);
-                }
-                if (! $kleurPast) {
-                    continue;
-                }
-                // Code begint met het model (OVK2KLz ↔ OVK2KL) telt zwaarder dan alleen dezelfde cijfers aan het eind (6535 ↔ OVPK6535).
-                $past = str_starts_with($deel, $r['model']) ? 2 : (ctype_digit($deel) && str_ends_with($r['model'], $deel) ? 1 : 0);
-                $nieuw = $past * 1000 + strlen($r['kleur']);
-                if ($past > 0 && $nieuw > $score) {
-                    [$winnaar, $score] = [$nr, $nieuw];
-                }
-            }
+            $winnaar = $this->besteRegel($rij, $regels, $instelling['veld']);
             if ($winnaar !== null) {
                 $beste[$winnaar][] = $id;
             }
@@ -154,22 +155,95 @@ class PrijslijstKoppeling
 
         // 3. Uitkomst in de volgorde van de lijst.
         foreach ($regels as $nr => $r) {
-            $inkoop = $instelling['inkoop'] !== '' ? Bedrag::lees($r['regel'][$instelling['inkoop']] ?? '') : null;
-            $advies = $instelling['advies'] !== '' ? Bedrag::lees($r['regel'][$instelling['advies']] ?? '') : null;
-            $sleutel = $r['model'] !== '' ? strtoupper($r['model']).' · '.$r['tekst'] : $r['tekst'];
+            $inkoop = self::prijs($r['regel'], $instelling['inkoop']);
+            $advies = self::prijs($r['regel'], $instelling['advies']);
+            $sleutel = $r['model'] !== ''
+                ? strtoupper($r['model']).' · '.$r['tekst']
+                : $r['tekst'];
             if (! isset($beste[$nr])) {
-                yield $this->uitkomst($sleutel, null, null, $inkoop, $advies, false);
+                yield $this->uitkomst(
+                    $sleutel, null, null, $inkoop, $advies, false
+                );
 
                 continue;
             }
             foreach ($beste[$nr] as $id) {
-                yield $this->uitkomst($sleutel, $id, $artikelen[$id], $inkoop, $advies, false);
+                yield $this->uitkomst(
+                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false
+                );
             }
         }
     }
 
-    private function uitkomst(string $sleutel, int|string|null $id, ?array $rij, ?float $inkoop, ?float $advies, bool $dubbel): array
+
+    // MAX – Epic 3: een kopje herhaalt de kolomnamen ("Maten", "Prijs").
+    private function isKopje(array $regel, string $kolom): bool
     {
+        foreach ($regel as $naam => $waarde) {
+            if ($naam !== $kolom && is_string($waarde)
+                && trim($waarde) === $naam) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    // MAX – Epic 3: nummer van de regel die het best bij dit artikel past.
+    private function besteRegel(array $rij, array $regels, string $veld): ?int
+    {
+        $deel = strtolower((string) preg_replace(
+            ['/^(?:\d+>)*[^-]*-/', '/\..*$/'], '', (string) ($rij[$veld] ?? '')
+        ));
+        if (strlen($deel) < 4) {
+            return null;
+        }
+        $omschrijving = self::plat((string) ($rij['Omschrijving'] ?? ''));
+        $winnaar = null;
+        $score = 0;
+        foreach ($regels as $nr => $r) {
+            if ($r['model'] === '' || $r['kleur'] === ''
+                || ! str_contains($omschrijving, $r['product'])) {
+                continue;
+            }
+            $kleurPast = array_filter(
+                self::kleurvarianten($r['kleur']),
+                fn ($variant) => str_contains($omschrijving, $variant)
+            );
+            if (! $kleurPast) {
+                continue;
+            }
+            // Code begint met het model (OVK2KLz ↔ OVK2KL) telt zwaarder dan
+            // alleen dezelfde cijfers aan het eind (6535 ↔ OVPK6535).
+            $past = match (true) {
+                str_starts_with($deel, $r['model']) => 2,
+                ctype_digit($deel) && str_ends_with($r['model'], $deel) => 1,
+                default => 0,
+            };
+            $nieuw = $past * 1000 + strlen($r['kleur']);
+            if ($past > 0 && $nieuw > $score) {
+                [$winnaar, $score] = [$nr, $nieuw];
+            }
+        }
+
+        return $winnaar;
+    }
+
+
+    // TIM – Epic 3 (US-3.3): één regel van de uitkomst.
+    private function uitkomst(
+        string $sleutel,
+        int|string|null $id,
+        ?array $rij,
+        ?float $inkoop,
+        ?float $advies,
+        bool $dubbel,
+    ): array {
+        $wijktAf = fn (?float $prijs, string $veld) => $rij !== null
+            && $prijs !== null
+            && ! Bedrag::gelijk($prijs, $rij[$veld] ?? 0);
+
         return [
             'sleutel' => $sleutel,
             'artikel_id' => $id,
@@ -180,14 +254,18 @@ class PrijslijstKoppeling
             'verkoop_nu' => $rij['Verkoopprijs'] ?? null,
             'inkoop_lijst' => $inkoop,
             'advies_lijst' => $advies,
-            'inkoop_wijkt_af' => $rij !== null && $inkoop !== null && ! Bedrag::gelijk($inkoop, $rij['Inkoopprijs'] ?? 0),
-            'advies_wijkt_af' => $rij !== null && $advies !== null && ! Bedrag::gelijk($advies, $rij['Verkoopprijs'] ?? 0),
+            'inkoop_wijkt_af' => $wijktAf($inkoop, 'Inkoopprijs'),
+            'advies_wijkt_af' => $wijktAf($advies, 'Verkoopprijs'),
         ];
     }
 
-    /** Zoektabel van de artikelen, passend bij de methode. */
-    private function index(array $artikelen, array $instelling, string $methode): array
-    {
+
+    // TIM / MAX – Epic 3: zoektabel van de artikelen, per methode.
+    private function index(
+        array $artikelen,
+        array $instelling,
+        string $methode,
+    ): array {
         $index = ['sleutels' => [], 'lengtes' => []];
         foreach ($artikelen as $id => $rij) {
             $waarde = trim((string) ($rij[$instelling['veld']] ?? ''));
@@ -201,9 +279,14 @@ class PrijslijstKoppeling
                     $index['lengtes'][strlen($cijfers)] = true;
                 }
             } elseif ($methode === 'model') {
-                // ...<model van minstens 4 cijfers><kleurletters>.<maat>, bijv. 33-101001n.3XL of 35-1654g.L
-                if (preg_match('/(\d{4,})[a-z]*\.([^.\s]+)$/i', $waarde, $m)) {
-                    $index['sleutels'][$m[1].'|'.self::maat($m[2])][] = [$id, self::plat((string) ($rij['Omschrijving'] ?? ''))];
+                // <model van 4+ cijfers><kleurletters>.<maat>: 33-101001n.3XL
+                $patroon = '/(\d{4,})[a-z]*\.([^.\s]+)$/i';
+                if (preg_match($patroon, $waarde, $m)) {
+                    $sleutel = $m[1].'|'.self::maat($m[2]);
+                    $omschrijving = (string) ($rij['Omschrijving'] ?? '');
+                    $index['sleutels'][$sleutel][] = [
+                        $id, self::plat($omschrijving),
+                    ];
                 }
             } else {
                 $index['sleutels'][mb_strtolower($waarde)][] = $id;
@@ -214,88 +297,133 @@ class PrijslijstKoppeling
         return $index;
     }
 
-    /** @return array<int, int|string> artikel-ids die bij deze regel horen */
-    private function zoek(array $regel, string $sleutel, array $index, array $instelling, string $methode): array
-    {
+
+    /**
+     * TIM / MAX – Epic 3: artikel-ids die bij deze regel horen.
+     *
+     * @return array<int, int|string>
+     */
+    private function zoek(
+        array $regel,
+        string $sleutel,
+        array $index,
+        array $instelling,
+        string $methode,
+    ): array {
         if ($sleutel === '') {
             return [];
         }
         if ($methode === 'begin') {
             $cijfers = self::cijfers($sleutel);
             foreach (array_keys($index['lengtes']) as $lengte) {
-                if (isset($index['sleutels'][substr($cijfers, 0, $lengte)])) {
-                    return $index['sleutels'][substr($cijfers, 0, $lengte)];
+                $begin = substr($cijfers, 0, $lengte);
+                if (isset($index['sleutels'][$begin])) {
+                    return $index['sleutels'][$begin];
                 }
             }
 
             return [];
         }
-        if ($methode === 'model') {
-            if (! preg_match('/^\D*(\d{4,})/', $sleutel, $m)) {
-                return [];
-            }
-            $maat = self::maat((string) ($regel[$instelling['maat'] ?? ''] ?? ''));
-            $kleuren = self::kleurvarianten((string) ($regel[$instelling['kleur'] ?? ''] ?? ''));
-            if ($maat === '' || $kleuren === []) {
-                return [];
-            }
-            $ids = [];
-            foreach ($index['sleutels'][$m[1].'|'.$maat] ?? [] as [$id, $omschrijving]) {
-                foreach ($kleuren as $kleur) {
-                    if (str_contains($omschrijving, $kleur)) {
-                        $ids[] = $id;
-                        break;
-                    }
-                }
-            }
-
-            return $ids;
+        if ($methode !== 'model') {
+            return $index['sleutels'][mb_strtolower($sleutel)] ?? [];
         }
 
-        return $index['sleutels'][mb_strtolower($sleutel)] ?? [];
+        if (! preg_match('/^\D*(\d{4,})/', $sleutel, $m)) {
+            return [];
+        }
+        $kolom = fn ($naam) => (string) (
+            $regel[$instelling[$naam] ?? ''] ?? ''
+        );
+        $maat = self::maat($kolom('maat'));
+        $kleuren = self::kleurvarianten($kolom('kleur'));
+        if ($maat === '' || $kleuren === []) {
+            return [];
+        }
+        $ids = [];
+        foreach ($index['sleutels'][$m[1].'|'.$maat] ?? [] as [$id, $tekst]) {
+            foreach ($kleuren as $kleur) {
+                if (str_contains($tekst, $kleur)) {
+                    $ids[] = $id;
+                    break;
+                }
+            }
+        }
+
+        return $ids;
     }
 
+
+    // TIM – Epic 3: prijs uit een kolom van de lijst; null zonder kolom.
+    private static function prijs(array $regel, string $kolom): ?float
+    {
+        return $kolom !== '' ? Bedrag::lees($regel[$kolom] ?? '') : null;
+    }
+
+
+    // MAX – Epic 3: alleen de cijfers.
     private static function cijfers(string $tekst): string
     {
         return (string) preg_replace('/\D/', '', $tekst);
     }
 
-    /** Alleen letters en cijfers, kleine letters, zonder accenten: "Charcoal/Rood" → "charcoalrood". */
-    private static function plat(string $tekst): string
+
+    // MAX – Epic 3: alleen letters en cijfers, klein, zonder accenten:
+    // "Charcoal/Rood" → "charcoalrood".
+    public static function plat(string $tekst): string
     {
-        return (string) preg_replace('/[^a-z0-9]/', '', mb_strtolower(\Illuminate\Support\Str::ascii($tekst)));
+        $ascii = mb_strtolower(Str::ascii($tekst));
+
+        return (string) preg_replace('/[^a-z0-9]/', '', $ascii);
     }
 
+
     /**
-     * De kleur zoals in de lijst, en vertaald met de kleurenlijst van Dennis (config wasconnect.kleuren),
-     * want na "omschrijvingen verbeteren" staat er in Exact "zwart" waar de lijst "Black" zegt.
-     * Samengestelde kleuren worden per deel vertaald: "BlackLime" → "zwartlimoengroen".
+     * MAX – Epic 3: de kleur zoals in de lijst, en vertaald met de
+     * kleurenlijst van Dennis (config wasconnect.kleuren): na "omschrijvingen
+     * verbeteren" staat er "zwart" waar de lijst "Black" zegt. Samengestelde
+     * kleuren per deel: "BlackLime" → "zwartlimoengroen".
      *
      * @return array<int, string> platte varianten, langste eerst
      */
     private static function kleurvarianten(string $kleur): array
     {
         static $vertaling = null;
-        $vertaling ??= array_change_key_case((array) config('wasconnect.kleuren', []));
+        $vertaling ??= array_change_key_case(
+            (array) config('wasconnect.kleuren', [])
+        );
         $plat = self::plat($kleur);
         if ($plat === '') {
             return [];
         }
-        $delen = preg_split('/[^A-Za-z0-9]+|(?<=[a-z])(?=[A-Z])/', \Illuminate\Support\Str::ascii($kleur), -1, PREG_SPLIT_NO_EMPTY);
-        $vertaald = implode('', array_map(fn ($d) => self::plat($vertaling[strtolower($d)] ?? $d), $delen));
-        $varianten = array_values(array_unique([$plat, self::plat($vertaling[$plat] ?? $plat), $vertaald]));
+        $delen = preg_split(
+            '/[^A-Za-z0-9]+|(?<=[a-z])(?=[A-Z])/',
+            Str::ascii($kleur),
+            -1,
+            PREG_SPLIT_NO_EMPTY
+        );
+        $vertaald = implode('', array_map(
+            fn ($d) => self::plat($vertaling[strtolower($d)] ?? $d),
+            $delen
+        ));
+        $varianten = array_values(array_unique([
+            $plat, self::plat($vertaling[$plat] ?? $plat), $vertaald,
+        ]));
         usort($varianten, fn ($a, $b) => strlen($b) <=> strlen($a));
 
         return $varianten;
     }
 
-    /** Maten gelijk schrijven: XXL = 2XL, XXXL = 3XL, "-L" = L. */
+
+    // MAX – Epic 3: maten gelijk schrijven: XXL = 2XL, "-L" = L.
     private static function maat(string $maat): string
     {
         $maat = self::plat($maat);
 
         return match ($maat) {
-            'xxl' => '2xl', 'xxxl' => '3xl', 'xxxxl' => '4xl', 'xxxxxl' => '5xl',
+            'xxl' => '2xl',
+            'xxxl' => '3xl',
+            'xxxxl' => '4xl',
+            'xxxxxl' => '5xl',
             default => $maat,
         };
     }

@@ -1,8 +1,10 @@
 <?php
 
-// TIM – Epic 3 (US-3.1 t/m 3.4): prijslijst uploaden, profiel kiezen, prijzen overnemen.
-// MAX – Epic 3: meerdere (grote) prijslijsten tegelijk. Elke lijst wordt bij het uploaden één keer
-// ingelezen en als regels (JSON per regel) bewaard; daarna wordt het originele bestand niet meer geopend.
+// TIM – Epic 3 (US-3.1 t/m 3.4): prijslijst uploaden, profiel kiezen en
+// prijzen overnemen.
+// MAX – Epic 3: meerdere (grote) prijslijsten tegelijk. Elke lijst wordt bij
+// het uploaden één keer ingelezen en per regel (JSON) bewaard; daarna wordt
+// het originele bestand niet meer geopend.
 
 namespace App\Http\Controllers;
 
@@ -16,51 +18,57 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-/** Epic 3: prijslijsten van leveranciers koppelen en prijzen overnemen. */
 class PrijslijstController extends Controller
 {
     private const PER_PAGINA = 100;
 
-    /** Ophogen als de profielen in config/wasconnect.php veranderen; ingelezen lijsten krijgen dan opnieuw hun profiel. */
+    // Ophogen als de profielen in config/wasconnect.php veranderen;
+    // ingelezen lijsten krijgen dan opnieuw hun profiel.
     private const PROFIELVERSIE = 3;
 
-    /** Exact-velden waarop gekoppeld kan worden. */
-    public const VELDEN = ['Code', 'Artikelcode leverancier', 'Zoekcode', 'Barcode'];
+    // Exact-velden waarop gekoppeld kan worden.
+    public const VELDEN = [
+        'Code', 'Artikelcode leverancier', 'Zoekcode', 'Barcode',
+    ];
 
-    /** Artikelen van de huidige import [id => huidige rij], één keer per verzoek geladen. */
+    // Artikelen van de huidige import [id => huidige rij], één keer geladen.
     private ?array $artikelen = null;
 
+
+    // TIM / MAX – Epic 3 (US-3.1, US-3.3): scherm Prijslijst.
     public function index(Request $request)
     {
-        $import = Import::huidige();
-        if (! $import) {
-            return redirect()->route('import.create');
-        }
-
+        $import = $this->import();
         $lijsten = $this->lijsten();
         foreach ($lijsten as $id => $l) {
-            // Lijsten die met oudere profielen zijn ingelezen: profiel opnieuw herkennen.
+            // Ingelezen met oudere profielen: profiel opnieuw herkennen.
             if (($l['profielversie'] ?? 1) < self::PROFIELVERSIE) {
-                $l['profiel'] = $this->herkenProfiel($l['naam'], $l['kolommen']);
-                $l['instelling'] = $this->instellingVan($l['profiel'], $l['kolommen']);
+                $l['profiel'] = $this->herkenProfiel(
+                    $l['naam'], $l['kolommen']
+                );
+                $l['instelling'] = $this->instellingVan(
+                    $l['profiel'], $l['kolommen']
+                );
                 $l['profielversie'] = self::PROFIELVERSIE;
                 $l['cijfers'] = null;
             }
             $l['cijfers'] ??= $this->cijfers($l, $import);
             $lijsten[$id] = $l;
         }
-        session(['prijslijsten' => $lijsten]);
-        $actief = (string) $request->query('lijst', session('prijslijst_actief', ''));
+
+        $actief = (string) $request->query(
+            'lijst', session('prijslijst_actief', '')
+        );
         if (! isset($lijsten[$actief])) {
             $actief = (string) array_key_first($lijsten);
         }
-        session(['prijslijst_actief' => $actief]);
+        session(['prijslijsten' => $lijsten, 'prijslijst_actief' => $actief]);
         $lijst = $lijsten[$actief] ?? null;
 
         $toon = (string) $request->query('toon', 'verschillen');
         $regels = null;
         if ($lijst) {
-            // Alleen de regels van de huidige pagina bewaren; de rest alleen tellen.
+            // Alleen de regels van deze pagina bewaren; de rest tellen.
             $pagina = LengthAwarePaginator::resolveCurrentPage();
             $van = ($pagina - 1) * self::PER_PAGINA;
             $gevonden = 0;
@@ -74,9 +82,10 @@ class PrijslijstController extends Controller
                 }
                 $gevonden++;
             }
-            $regels = new LengthAwarePaginator($opPagina, $gevonden, self::PER_PAGINA, $pagina, [
-                'path' => $request->url(), 'query' => $request->query(),
-            ]);
+            $regels = new LengthAwarePaginator(
+                $opPagina, $gevonden, self::PER_PAGINA, $pagina,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
         }
 
         return view('prijslijst', [
@@ -88,6 +97,8 @@ class PrijslijstController extends Controller
         ]);
     }
 
+
+    // MAX – Epic 3 (US-3.1): één of meer prijslijsten uploaden en inlezen.
     public function store(Request $request)
     {
         $request->validate([
@@ -95,9 +106,13 @@ class PrijslijstController extends Controller
             'bestanden.*' => 'file|mimes:xlsx,xls,csv,txt|max:204800',
         ], [
             'bestanden.required' => 'Kies één of meer prijslijsten.',
-            'bestanden.max' => 'Je kunt maximaal 20 prijslijsten tegelijk uploaden.',
-            'bestanden.*.uploaded' => 'Een prijslijst is niet goed aangekomen (te groot voor de server?). Probeer minder of kleinere bestanden tegelijk.',
-            'bestanden.*.*' => 'Elke prijslijst moet een Excel- of CSV-bestand van maximaal 200 MB zijn.',
+            'bestanden.max' => 'Je kunt maximaal 20 prijslijsten tegelijk '
+                .'uploaden.',
+            'bestanden.*.uploaded' => 'Een prijslijst is niet goed aangekomen '
+                .'(te groot voor de server?). Probeer minder of kleinere '
+                .'bestanden tegelijk.',
+            'bestanden.*.*' => 'Elke prijslijst moet een Excel- of '
+                .'CSV-bestand van maximaal 200 MB zijn.',
         ]);
 
         $import = Import::huidige();
@@ -112,17 +127,26 @@ class PrijslijstController extends Controller
             Storage::put($pad, '');
             $uit = fopen(Storage::path($pad), 'wb');
             $aantal = 0;
+            $schrijf = function (array $rij) use ($uit, &$aantal) {
+                $json = json_encode(
+                    $rij, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+                );
+                fwrite($uit, $json."\n");
+                $aantal++;
+            };
 
             try {
-                $kolommen = Bestand::doorloop($bestand->getRealPath(), $bestand->getClientOriginalExtension(), function (array $rij) use ($uit, &$aantal) {
-                    fwrite($uit, json_encode($rij, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)."\n");
-                    $aantal++;
-                });
+                $kolommen = Bestand::doorloop(
+                    $bestand->getRealPath(),
+                    $bestand->getClientOriginalExtension(),
+                    $schrijf
+                );
             } catch (\Throwable $e) {
                 fclose($uit);
                 Storage::delete($pad);
                 report($e);
-                $fouten[] = "$naam kon niet gelezen worden. Controleer of het een Excel- of CSV-bestand is.";
+                $fouten[] = "$naam kon niet gelezen worden. Controleer of "
+                    .'het een Excel- of CSV-bestand is.';
 
                 continue;
             }
@@ -136,7 +160,6 @@ class PrijslijstController extends Controller
             }
 
             $profiel = $this->herkenProfiel($naam, $kolommen);
-
             $lijst = [
                 'id' => $id,
                 'pad' => $pad,
@@ -146,7 +169,9 @@ class PrijslijstController extends Controller
                 'instelling' => $this->instellingVan($profiel, $kolommen),
                 'profielversie' => self::PROFIELVERSIE,
             ];
-            $lijst['cijfers'] = $import ? $this->cijfers($lijst, $import) : null;
+            $lijst['cijfers'] = $import
+                ? $this->cijfers($lijst, $import)
+                : null;
             $lijsten[$id] = $lijst;
             $eersteNieuwe ??= $id;
         }
@@ -159,36 +184,53 @@ class PrijslijstController extends Controller
         $toegevoegd = count($request->file('bestanden')) - count($fouten);
         $terug = redirect()->route('prijslijst.index');
         if ($toegevoegd > 0) {
-            $terug->with('melding', $toegevoegd === 1 ? '1 prijslijst ingelezen.' : "$toegevoegd prijslijsten ingelezen.");
+            $terug->with('melding', $toegevoegd === 1
+                ? '1 prijslijst ingelezen.'
+                : "$toegevoegd prijslijsten ingelezen.");
         }
 
         return $fouten ? $terug->withErrors($fouten) : $terug;
     }
 
-    /** Ander profiel kiezen of de koppeling met de hand bijstellen. */
+
+    // TIM / MAX – Epic 3 (US-3.2): ander profiel kiezen of de koppeling met
+    // de hand bijstellen.
     public function instellen(Request $request)
     {
+        $import = $this->import();
         $lijsten = $this->lijsten();
         $lijst = $lijsten[(string) $request->input('lijst')] ?? null;
-        $import = Import::huidige();
-        if (! $lijst || ! $import) {
+        if (! $lijst) {
             return redirect()->route('prijslijst.index');
         }
 
-        if ($request->input('profiel') !== $lijst['profiel']) {
-            $lijst['profiel'] = array_key_exists($request->input('profiel'), config('wasconnect.profielen')) ? $request->input('profiel') : 'vrij';
-            $lijst['instelling'] = $this->instellingVan($lijst['profiel'], $lijst['kolommen']);
+        $invoer = fn ($naam, $toegestaan, $anders = '') => in_array(
+            $request->input($naam), $toegestaan, true
+        ) ? $request->input($naam) : $anders;
+        $kolom = fn ($naam) => $invoer($naam, $lijst['kolommen']);
+
+        $profiel = $request->input('profiel');
+        if ($profiel !== $lijst['profiel']) {
+            $profielen = array_keys(config('wasconnect.profielen'));
+            $lijst['profiel'] = $invoer('profiel', $profielen, 'vrij');
+            $lijst['instelling'] = $this->instellingVan(
+                $lijst['profiel'], $lijst['kolommen']
+            );
         } else {
-            $kolom = fn ($naam) => in_array($request->input($naam), $lijst['kolommen'], true) ? $request->input($naam) : '';
+            $lev = (string) $request->input('leverancier');
+            $bekend = config('wasconnect.leveranciers', []);
+            $methodes = ['gelijk', 'begin', 'model', 'kopje'];
             $lijst['instelling'] = [
-                'methode' => in_array($request->input('methode'), ['gelijk', 'begin', 'model', 'kopje'], true) ? $request->input('methode') : 'gelijk',
-                'leverancier' => array_key_exists((string) $request->input('leverancier'), config('wasconnect.leveranciers', [])) ? (string) $request->input('leverancier') : '',
+                'methode' => $invoer('methode', $methodes, 'gelijk'),
+                'leverancier' => array_key_exists($lev, $bekend) ? $lev : '',
                 'sleutel' => $kolom('sleutel') ?: ($lijst['kolommen'][0] ?? ''),
-                'veld' => in_array($request->input('veld'), self::VELDEN, true) ? $request->input('veld') : 'Code',
+                'veld' => $invoer('veld', self::VELDEN, 'Code'),
                 'maat' => $kolom('maat'),
                 'kleur' => $kolom('kleur'),
                 'voorvoegsel' => (string) $request->input('voorvoegsel', ''),
-                'eerste_tekens' => max(0, (int) $request->input('eerste_tekens', 0)),
+                'eerste_tekens' => max(
+                    0, (int) $request->input('eerste_tekens', 0)
+                ),
                 'inkoop' => $kolom('inkoop'),
                 'advies' => $kolom('advies'),
             ];
@@ -200,36 +242,39 @@ class PrijslijstController extends Controller
         return redirect()->route('prijslijst.index', ['lijst' => $lijst['id']]);
     }
 
-    /** Aangevinkte prijzen overnemen, of met "alles" alle prijsverschillen van deze lijst. */
+
+    // TIM / MAX – Epic 3 (US-3.4): aangevinkte prijzen overnemen, of met
+    // "alles" alle prijsverschillen van deze lijst.
     public function overnemen(Request $request)
     {
+        $import = $this->import();
         $lijsten = $this->lijsten();
         $lijst = $lijsten[(string) $request->input('lijst')] ?? null;
-        $import = Import::huidige();
-        if (! $lijst || ! $import) {
+        if (! $lijst) {
             return redirect()->route('prijslijst.index');
         }
 
         $alles = $request->boolean('alles');
-        $gekozen = array_flip(array_map('intval', (array) $request->input('artikelen', [])));
+        $gekozen = array_flip(
+            array_map('intval', (array) $request->input('artikelen', []))
+        );
         $wijzigingen = [];   // [artikel-id => [veld => prijs]]
         foreach ($this->regels($lijst, $import) as $regel) {
-            if ($regel['artikel_id'] === null || ! ($regel['inkoop_wijkt_af'] || $regel['advies_wijkt_af'])) {
-                continue;
-            }
-            if (! $alles && ! isset($gekozen[$regel['artikel_id']])) {
+            $id = $regel['artikel_id'];
+            if ($id === null || (! $alles && ! isset($gekozen[$id]))) {
                 continue;
             }
             if ($regel['inkoop_wijkt_af']) {
-                $wijzigingen[$regel['artikel_id']]['Inkoopprijs'] = $regel['inkoop_lijst'];
+                $wijzigingen[$id]['Inkoopprijs'] = $regel['inkoop_lijst'];
             }
             if ($regel['advies_wijkt_af']) {
-                $wijzigingen[$regel['artikel_id']]['Verkoopprijs'] = $regel['advies_lijst'];
+                $wijzigingen[$id]['Verkoopprijs'] = $regel['advies_lijst'];
             }
         }
 
         DB::transaction(function () use ($wijzigingen) {
-            foreach (array_chunk(array_keys($wijzigingen), 500) as $ids) {
+            $blokken = array_chunk(array_keys($wijzigingen), 500);
+            foreach ($blokken as $ids) {
                 foreach (Artikel::whereIn('id', $ids)->get() as $artikel) {
                     foreach ($wijzigingen[$artikel->id] as $veld => $prijs) {
                         $artikel->zet($veld, $prijs);
@@ -239,42 +284,57 @@ class PrijslijstController extends Controller
             }
         });
 
-        // Prijzen zijn veranderd, dus de cijfers van alle lijsten opnieuw tellen.
+        // Prijzen zijn veranderd, dus de cijfers van alle lijsten opnieuw.
         $this->artikelen = null;
         foreach ($lijsten as $id => $l) {
             $lijsten[$id]['cijfers'] = $this->cijfers($l, $import);
         }
         session(['prijslijsten' => $lijsten]);
 
-        return redirect()->route('prijslijst.index', ['lijst' => $lijst['id']])
-            ->with('melding', 'Prijzen overgenomen bij '.count($wijzigingen).' artikelen.');
+        return redirect()
+            ->route('prijslijst.index', ['lijst' => $lijst['id']])
+            ->with('melding', 'Prijzen overgenomen bij '
+                .count($wijzigingen).' artikelen.');
     }
 
-    /** Eén prijslijst verwijderen, of zonder "lijst" allemaal. */
+
+    // MAX – Epic 3: één prijslijst verwijderen, of zonder "lijst" allemaal.
     public function destroy(Request $request)
     {
         $lijsten = $this->lijsten();
-        $weg = $request->filled('lijst') ? array_intersect_key($lijsten, [(string) $request->input('lijst') => true]) : $lijsten;
-        foreach ($weg as $id => $lijst) {
-            Storage::delete($lijst['pad']);
-            unset($lijsten[$id]);
+        $ids = $request->filled('lijst')
+            ? [(string) $request->input('lijst')]
+            : array_keys($lijsten);
+        foreach ($ids as $id) {
+            if (isset($lijsten[$id])) {
+                Storage::delete($lijsten[$id]['pad']);
+                unset($lijsten[$id]);
+            }
         }
         session(['prijslijsten' => $lijsten]);
 
         return redirect()->route('prijslijst.index');
     }
 
-    /** Prijslijsten uit de sessie waarvan het bestand nog bestaat. */
+
+    // MAX – Epic 3: prijslijsten uit de sessie waarvan het bestand bestaat.
     private function lijsten(): array
     {
-        return array_filter((array) session('prijslijsten', []), fn ($l) => isset($l['pad']) && Storage::exists($l['pad']));
+        return array_filter(
+            (array) session('prijslijsten', []),
+            fn ($l) => isset($l['pad']) && Storage::exists($l['pad'])
+        );
     }
 
-    /** Loopt de opgeslagen regels van een lijst door en koppelt ze aan de artikelen. */
+
+    // MAX – Epic 3: opgeslagen regels van een lijst, gekoppeld aan de
+    // artikelen.
     private function regels(array $lijst, Import $import): \Generator
     {
         @set_time_limit(0);
-        $this->artikelen ??= $import->artikelen()->get()->mapWithKeys(fn (Artikel $a) => [$a->id => $a->huidig])->all();
+        $this->artikelen ??= $import->artikelen()->get()
+            ->mapWithKeys(fn (Artikel $a) => [$a->id => $a->huidig])
+            ->all();
 
         $prijsregels = (function () use ($lijst) {
             $h = fopen(Storage::path($lijst['pad']), 'rb');
@@ -286,16 +346,23 @@ class PrijslijstController extends Controller
             fclose($h);
         })();
 
-        yield from (new PrijslijstKoppeling())->regels($prijsregels, $this->artikelen, $lijst['instelling']);
+        yield from (new PrijslijstKoppeling())->regels(
+            $prijsregels, $this->artikelen, $lijst['instelling']
+        );
     }
 
+
+    // TIM – Epic 3 (US-3.3): tellingen voor een lijst.
     private function cijfers(array $lijst, Import $import): array
     {
-        $c = ['regels' => 0, 'gekoppeld' => 0, 'verschillen' => 0, 'niet_gevonden' => 0, 'al_gekoppeld' => 0];
+        $c = [
+            'regels' => 0, 'gekoppeld' => 0, 'verschillen' => 0,
+            'niet_gevonden' => 0, 'al_gekoppeld' => 0,
+        ];
         foreach ($this->regels($lijst, $import) as $regel) {
             $c['regels']++;
             if ($regel['artikel_id'] === null) {
-                $regel['dubbel'] ? $c['al_gekoppeld']++ : $c['niet_gevonden']++;
+                $c[$regel['dubbel'] ? 'al_gekoppeld' : 'niet_gevonden']++;
             } else {
                 $c['gekoppeld']++;
                 if ($regel['inkoop_wijkt_af'] || $regel['advies_wijkt_af']) {
@@ -307,49 +374,59 @@ class PrijslijstController extends Controller
         return $c;
     }
 
+
+    // TIM – Epic 3 (US-3.3): past de regel bij het gekozen filter?
     private function past(array $regel, string $toon): bool
     {
         $wijktAf = $regel['inkoop_wijkt_af'] || $regel['advies_wijkt_af'];
+        $gekoppeld = $regel['artikel_id'] !== null;
 
         return match ($toon) {
             'verschillen' => $wijktAf,
-            'niet-gevonden' => $regel['artikel_id'] === null && ! $regel['dubbel'],
-            'gelijk' => $regel['artikel_id'] !== null && ! $wijktAf,
+            'niet-gevonden' => ! $gekoppeld && ! $regel['dubbel'],
+            'gelijk' => $gekoppeld && ! $wijktAf,
             default => true,
         };
     }
 
-    /**
-     * MAX: profiel kiezen. Eerst op de leveranciersnaam in de bestandsnaam ("Havep prijslijst 2026.xlsx"),
-     * anders op kenmerkende kolommen.
-     */
-    private function herkenProfiel(string $bestandsnaam, array $kolommen): string
-    {
-        $plat = fn ($t) => preg_replace('/[^a-z0-9]/', '', strtolower(Str::ascii((string) $t)));
+
+    // MAX – Epic 3: profiel kiezen. Eerst op de leveranciersnaam in de
+    // bestandsnaam ("Havep prijslijst 2026.xlsx"), anders op kenmerkende
+    // kolommen.
+    private function herkenProfiel(
+        string $bestandsnaam,
+        array $kolommen,
+    ): string {
+        $naam = PrijslijstKoppeling::plat($bestandsnaam);
         foreach (config('wasconnect.profielen') as $sleutel => $p) {
-            if ($sleutel !== 'vrij' && $sleutel !== 'lijst2' && str_contains($plat($bestandsnaam), $plat($p['naam']))) {
+            if (! in_array($sleutel, ['vrij', 'lijst2'], true)
+                && str_contains($naam, PrijslijstKoppeling::plat($p['naam']))) {
                 return $sleutel;
             }
         }
-        $heeft = fn (string $kolom) => in_array($kolom, $kolommen, true);
+        $heeft = fn (string ...$namen) => ! array_diff($namen, $kolommen);
 
         return match (true) {
-            $heeft('Nettoprijs') && $heeft('Kleur') && $heeft('Artikel') => 'tricorp',
+            $heeft('Nettoprijs', 'Kleur', 'Artikel') => 'tricorp',
             $heeft('OwnArticleNumber') => 'blaklader',
-            $heeft('Modelnummer') && $heeft('Kleur omschrijving') => 'havep',
+            $heeft('Modelnummer', 'Kleur omschrijving') => 'havep',
             $heeft('HAEN A (50%)') => 'ballyclare',
-            $heeft('Artnr') && $heeft('EANnummer') => 'mts',
+            $heeft('Artnr', 'EANnummer') => 'mts',
             default => 'vrij',
         };
     }
 
+
+    // TIM / MAX – Epic 3: instelling van een profiel voor deze kolommen.
     private function instellingVan(string $profiel, array $kolommen): array
     {
         $p = config("wasconnect.profielen.$profiel");
-        // Kolom zoeken: precies dezelfde naam, of een kolom die ermee begint ("Nettoprijs \n2026" voor "Nettoprijs").
-        $plat = fn ($t) => preg_replace('/[^a-z0-9]/', '', strtolower(Str::ascii((string) $t)));
-        $bestaat = function ($kolom) use ($kolommen, $plat) {
-            if ($kolom === '' || $kolom === null) {
+        $plat = [PrijslijstKoppeling::class, 'plat'];
+
+        // Kolom met precies dezelfde naam, of een kolom die ermee begint
+        // ("Nettoprijs \n2026" voor "Nettoprijs").
+        $zoek = function (?string $kolom) use ($kolommen, $plat) {
+            if ($kolom === null || $kolom === '') {
                 return '';
             }
             if (in_array($kolom, $kolommen, true)) {
@@ -363,20 +440,22 @@ class PrijslijstController extends Controller
 
             return '';
         };
-        // Leveranciercode uit .env bij dit profiel, zodat alleen artikelen van die leverancier meedoen.
-        $leverancier = (string) (array_search($plat($p['naam']), array_map($plat, config('wasconnect.leveranciers', [])), true) ?: '');
+
+        // Leveranciercode uit .env bij dit profiel: alleen die artikelen.
+        $namen = array_map($plat, config('wasconnect.leveranciers', []));
+        $leverancier = array_search($plat($p['naam']), $namen, true);
 
         return [
             'methode' => $p['methode'] ?? 'gelijk',
-            'leverancier' => $leverancier,
-            'sleutel' => $bestaat($p['sleutel']) ?: ($kolommen[0] ?? ''),
+            'leverancier' => (string) ($leverancier ?: ''),
+            'sleutel' => $zoek($p['sleutel']) ?: ($kolommen[0] ?? ''),
             'veld' => $p['veld'],
-            'maat' => $bestaat($p['maat'] ?? ''),
-            'kleur' => $bestaat($p['kleur'] ?? ''),
+            'maat' => $zoek($p['maat'] ?? ''),
+            'kleur' => $zoek($p['kleur'] ?? ''),
             'voorvoegsel' => $p['voorvoegsel'],
             'eerste_tekens' => $p['eerste_tekens'],
-            'inkoop' => $bestaat($p['inkoop']),
-            'advies' => $bestaat($p['advies']),
+            'inkoop' => $zoek($p['inkoop']),
+            'advies' => $zoek($p['advies']),
         ];
     }
 }
