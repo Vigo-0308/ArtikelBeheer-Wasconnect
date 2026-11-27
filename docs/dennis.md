@@ -13,7 +13,7 @@ Jouw epic:
 |------------|---------------------------------------------------------------|
 | US-2.1     | Zien welke artikelen niet aan de spelregels voldoen.          |
 | US-2.2     | Omschrijvingen aanpassen, of het voorstel van de tool nemen.  |
-| US-2.3     | Een voorstel voor een nieuwe artikelgroep overnemen.          |
+| US-2.3     | Een voorstel voor een nieuwe artikelgroep zien.               |
 
 Zie het als een **spellingscontrole** zoals in Word: de tool zet een
 kringeltje onder wat fout is, en zegt erbij hoe het wel moet. De
@@ -198,13 +198,31 @@ public function groepVoorstel(array $rij): string
 3. Alleen een voorstel als die groep echt bestaat **en** anders is dan
    nu. Anders een lege tekst: geen voorstel.
 
+Het voorstel is **alleen ter info**. Exact kan de artikelgroep niet via
+een import wijzigen, dus er is geen knop om het over te nemen. De
+medewerker ziet het voorstel en past de groep zelf in Exact aan:
+
+[`resources/views/artikelen.blade.php:174-182`](../resources/views/artikelen.blade.php#L174-L182)
+
+```blade
+<td>
+    {{ $groep }}
+    @if ($controle['groep'] !== '')
+        <div class="sub">
+            Voorstel:
+            <span class="new">{{ $controle['groep'] }}</span>
+        </div>
+    @endif
+</td>
+```
+
 ---
 
 ## 4. Het scherm Artikelen
 
 ### 4a. Alles controleren, tellen, zoeken
 
-[`app/Http/Controllers/ArtikelController.php:28-55`](../app/Http/Controllers/ArtikelController.php#L28-L55)
+[`app/Http/Controllers/ArtikelController.php:27-52`](../app/Http/Controllers/ArtikelController.php#L27-L52)
 
 ```php
 public function index(Request $request)
@@ -212,9 +230,7 @@ public function index(Request $request)
     $controle = $this->controle();
     $alle = $this->import()->artikelen()->orderBy('id')->get()
         ->each(function (Artikel $a) use ($controle) {
-            $a->controle = $controle->controleer(
-                $a->huidig, $a->nieuwe_artikelgroep
-            );
+            $a->controle = $controle->controleer($a->huidig);
         });
     // ...
     $cijfers = [
@@ -231,7 +247,7 @@ public function index(Request $request)
 
 Daarna het **zoeken en filteren**:
 
-[`app/Http/Controllers/ArtikelController.php:61-83`](../app/Http/Controllers/ArtikelController.php#L61-L83)
+[`app/Http/Controllers/ArtikelController.php:58-80`](../app/Http/Controllers/ArtikelController.php#L58-L80)
 
 ```php
 $tekst = mb_strtolower(implode(' ', [
@@ -253,11 +269,11 @@ return match ($toon) {
 
 We plakken code, omschrijving, zoekcode en barcode aan elkaar en kijken
 of je zoekwoord erin zit. Het `match`-menu kiest wat het filter "Toon"
-doet. Tot slot verdelen we de lijst in pagina's van 50 (regel 85-89).
+doet. Tot slot verdelen we de lijst in pagina's van 50 (regel 82-86).
 
 ### 4b. Eén voorstel overnemen
 
-[`app/Http/Controllers/ArtikelController.php:133-140`](../app/Http/Controllers/ArtikelController.php#L133-L140)
+[`app/Http/Controllers/ArtikelController.php:130-137`](../app/Http/Controllers/ArtikelController.php#L130-L137)
 
 ```php
 public function voorstel(Artikel $artikel)
@@ -272,29 +288,9 @@ public function voorstel(Artikel $artikel)
 
 Vraag het voorstel op, zet het in de omschrijving, opslaan, terug.
 
-### 4c. Artikelgroep overnemen of ongedaan maken
+### 4c. Alles in één keer verbeteren
 
-[`app/Http/Controllers/ArtikelController.php:145-153`](../app/Http/Controllers/ArtikelController.php#L145-L153)
-
-```php
-public function groep(Request $request, Artikel $artikel)
-{
-    $artikel->nieuwe_artikelgroep = $request->boolean('ongedaan')
-        ? null
-        : ($this->controle()->groepVoorstel($artikel->huidig) ?: null);
-    $artikel->save();
-
-    return back();
-}
-```
-
-De nieuwe groep komt in een **apart vakje** (`nieuwe_artikelgroep`),
-omdat Exact de artikelgroep niet via import kan wijzigen. Met
-"Ongedaan" maken we dat vakje weer leeg (`null`).
-
-### 4d. Alles in één keer verbeteren
-
-[`app/Http/Controllers/ArtikelController.php:157-171`](../app/Http/Controllers/ArtikelController.php#L157-L171)
+[`app/Http/Controllers/ArtikelController.php:141-155`](../app/Http/Controllers/ArtikelController.php#L141-L155)
 
 ```php
 public function verbeterAlles()
@@ -317,7 +313,7 @@ public function verbeterAlles()
 Hetzelfde als 4b, maar voor álle artikelen. Alleen als het voorstel
 anders is, slaan we op, en we tellen mee.
 
-### 4e. De tabel
+### 4d. De tabel
 
 In [`resources/views/artikelen.blade.php`](../resources/views/artikelen.blade.php)
 zie je per kolom wie wat gemaakt heeft:
@@ -326,15 +322,15 @@ zie je per kolom wie wat gemaakt heeft:
 |----------|--------------------------------------------------------|
 | 19-34    | De grote getallen bovenaan                             |
 | 36-43    | Knop "Alle omschrijvingen verbeteren"                  |
-| 69-102   | Zoeken en filteren                                     |
-| 144-168  | Omschrijving + teller `52/60` + voorstel + Overnemen   |
-| 180-215  | Artikelgroep: oud doorgestreept, nieuw, Ongedaan       |
-| 233-250  | Gekleurde meldingen en de Opslaan-knop                 |
-| 266      | Vorige/volgende (`partials/pager.blade.php`)           |
+| 61-95    | Zoeken en filteren                                     |
+| 135-159  | Omschrijving + teller `52/60` + voorstel + Overnemen   |
+| 171-182  | Artikelgroep + voorstel (alleen ter info, geen knop)   |
+| 200-217  | Gekleurde meldingen en de Opslaan-knop                 |
+| 233      | Vorige/volgende (`partials/pager.blade.php`)           |
 
 Een stukje uit de omschrijvingskolom:
 
-[`resources/views/artikelen.blade.php:150-152`](../resources/views/artikelen.blade.php#L150-L152)
+[`resources/views/artikelen.blade.php:141-143`](../resources/views/artikelen.blade.php#L141-L143)
 
 ```blade
 <span @class(['over60' => $lengte > $max])>
@@ -385,9 +381,9 @@ spelregel kapot gemaakt.
 | Voorstel omschrijving        | `app/Services/OmschrijvingRegels.php:21`            |
 | Controle-machine             | `app/Services/ArtikelControle.php:30`               |
 | Artikelgroep raden           | `app/Services/ArtikelControle.php:101`              |
-| Overzicht/zoeken/filteren    | `app/Http/Controllers/ArtikelController.php:28`     |
-| Opslaan                      | `app/Http/Controllers/ArtikelController.php:103`    |
-| Voorstel / groep / alles     | `app/Http/Controllers/ArtikelController.php:133-171`|
+| Overzicht/zoeken/filteren    | `app/Http/Controllers/ArtikelController.php:27`     |
+| Opslaan                      | `app/Http/Controllers/ArtikelController.php:100`    |
+| Voorstel / alles verbeteren  | `app/Http/Controllers/ArtikelController.php:130-155`|
 | Scherm                       | `resources/views/artikelen.blade.php`               |
-| Routes                       | `routes/web.php:22-31`                              |
+| Routes                       | `routes/web.php:22-30`                              |
 | Tests                        | `tests/Unit/OmschrijvingRegelsTest.php`             |

@@ -42,14 +42,6 @@
             </button>
         </form>
 
-        {{-- MAX – Epic 2 (US-2.3): alle artikelgroepen overnemen --}}
-        <form method="post" action="{{ route('artikelen.groepen') }}">
-            @csrf
-            <button type="submit" @disabled(! $cijfers['artikelgroep'])>
-                Alle artikelgroepen overnemen ({{ $cijfers['artikelgroep'] }})
-            </button>
-        </form>
-
         {{-- VIGO – Epic 4 (US-4.3): btw-code overal VH --}}
         <form method="post" action="{{ route('artikelen.btw') }}">
             @csrf
@@ -134,7 +126,6 @@
                 ];
                 $groep = $rij['Artikelgroep'] ?? '';
                 $voorstelUrl = route('artikelen.voorstel', $artikel);
-                $groepUrl = route('artikelen.groep', $artikel);
             @endphp
             <tr @class(['changed' => $artikel->isGewijzigd()])>
                 <td class="mono" title="Code mag niet gewijzigd worden">
@@ -177,40 +168,16 @@
                     @endif
                 </td>
 
-                {{-- DENNIS – Epic 2 (US-2.3): artikelgroep --}}
+                {{-- DENNIS – Epic 2 (US-2.3): artikelgroep met voorstel,
+                    alleen ter info (Exact kan de groep niet via import
+                    wijzigen) --}}
                 <td>
-                    @if ($artikel->nieuwe_artikelgroep)
-                        <span class="del">{{ $groep }}</span>
+                    {{ $groep }}
+                    @if ($controle['groep'] !== '')
                         <div class="sub">
-                            <span class="new">
-                                {{ $artikel->nieuwe_artikelgroep }}
-                            </span>
-                            <form class="inline" method="post"
-                                action="{{ $groepUrl }}">
-                                @csrf
-                                <input type="hidden" name="ongedaan" value="1">
-                                <button class="small" type="submit">
-                                    Ongedaan
-                                </button>
-                            </form>
+                            Voorstel:
+                            <span class="new">{{ $controle['groep'] }}</span>
                         </div>
-                    @else
-                        {{ $groep }}
-                        @if ($controle['groep'] !== '')
-                            <div class="sub">
-                                Voorstel:
-                                <span class="new">
-                                    {{ $controle['groep'] }}
-                                </span>
-                                <form class="inline" method="post"
-                                    action="{{ $groepUrl }}">
-                                    @csrf
-                                    <button class="small" type="submit">
-                                        Overnemen
-                                    </button>
-                                </form>
-                            </div>
-                        @endif
                     @endif
                 </td>
 

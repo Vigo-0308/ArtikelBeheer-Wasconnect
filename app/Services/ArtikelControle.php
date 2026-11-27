@@ -27,7 +27,7 @@ class ArtikelControle
      *     groep: string,
      * }
      */
-    public function controleer(array $rij, ?string $gekozenGroep = null): array
+    public function controleer(array $rij): array
     {
         $tekst = fn (string $veld) => trim((string) ($rij[$veld] ?? ''));
         $meldingen = [];
@@ -82,7 +82,7 @@ class ArtikelControle
 
         // DENNIS – Epic 2 (US-2.3): artikelgroep
         $groep = $this->groepVoorstel($rij);
-        if ($groep !== '' && $groep !== $gekozenGroep) {
+        if ($groep !== '') {
             $meldingen[] = $this->melding(
                 'info', 'artikelgroep', 'Voorstel artikelgroep'
             );

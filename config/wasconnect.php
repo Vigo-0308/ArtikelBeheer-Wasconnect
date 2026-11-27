@@ -96,6 +96,18 @@ return [
         'orange', 'brown', 'purple',
     ],
 
+
+    // MAX – Epic 3: kleur uit een prijslijst => hoe die in Exact-codes en
+    // -omschrijvingen staat (BLY-18006-DBL-KBL = navy / royal blue).
+    'kleur_afkortingen' => [
+        'navy' => ['dbl', 'navy', 'marine'],
+        'royalblue' => ['kbl', 'rb'], 'royal' => ['kbl', 'rb'],
+        'black' => ['zw', 'zwart'], 'grey' => ['gr', 'grijs'],
+        'midgrey' => ['gr', 'grijs'], 'red' => ['rd', 'rood'],
+        'orange' => ['orj', 'oranje'], 'hivisyellow' => ['gl', 'geel'],
+        'white' => ['wit'], 'bottlegreen' => ['groen'],
+    ],
+
     // Woorden die hun hoofdletters houden.
     'behoud_hoofdletters' => '/^(XXS|XS|S|M|L|XL|XXL|XXXL|\dXL|WC|PBM|MTS'
         .'|UV|LED|HACCP|S[1-5]P?|EN\d*)$/',
@@ -143,10 +155,17 @@ return [
             'sleutel' => 'OwnArticleNumber',
             'inkoop' => 'Inkoop', 'advies' => 'Adviesverkoop',
         ]),
+        // Twee soorten lijsten: Haen (Nederlands) en werkkleding (Engels).
+        // Bij meer kolomnamen telt de eerste die in de lijst staat.
         'ballyclare' => $profiel([
             'naam' => 'Ballyclare', 'methode' => 'begin',
-            'sleutel' => 'Artikelnr', 'veld' => 'Artikelcode leverancier',
-            'inkoop' => 'HAEN A (50%)', 'advies' => 'Adviesprijs',
+            'sleutel' => ['Artikelnr', 'Product code'],
+            'veld' => 'Artikelcode leverancier',
+            'kleur' => ['Kleur', 'Colour'],
+            'kleurnr' => ['Kleurnr', 'Colour code'],
+            'product' => ['Product naam', 'Product name'],
+            'inkoop' => ['HAEN A (50%)', 'AA-4640'],
+            'advies' => ['Adviesprijs', 'RRP'],
         ]),
         'mts' => $profiel([
             'naam' => 'MTS',

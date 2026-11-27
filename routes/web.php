@@ -27,21 +27,13 @@ Route::prefix('artikelen')->name('artikelen.')->group(function () {
     Route::put('/{artikel}', [Artikel::class, 'update'])->name('update');
     Route::post('/{artikel}/voorstel', [Artikel::class, 'voorstel'])
         ->name('voorstel');
-    Route::post('/{artikel}/groep', [Artikel::class, 'groep'])->name('groep');
 });
 
 
-// MAX – Epic 2 (US-2.3) en Epic 3: artikelgroepen en onbekende leveranciers
-Route::prefix('artikelen')->name('artikelen.')->group(function () {
-    Route::post('/artikelgroepen-overnemen', [Artikel::class, 'groepAlles'])
-        ->name('groepen');
-    Route::get('/onbekende-leveranciers', [
-        Artikel::class, 'onbekendeLeveranciers',
-    ])->name('leveranciers');
-    Route::delete('/onbekende-leveranciers', [
-        Artikel::class, 'verwijderOnbekendeLeveranciers',
-    ])->name('leveranciers.verwijderen');
-});
+// MAX – Epic 3: onbekende leverancierscodes bekijken
+Route::get('/artikelen/onbekende-leveranciers', [
+    Artikel::class, 'onbekendeLeveranciers',
+])->name('artikelen.leveranciers');
 
 
 // VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten

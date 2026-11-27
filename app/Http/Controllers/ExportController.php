@@ -36,15 +36,13 @@ class ExportController extends Controller
             'gewijzigd' => $artikelen->filter(
                 fn ($a) => $a->wijzigingen() !== []
             )->count(),
-            'groepen' => $artikelen
-                ->whereNotNull('nieuwe_artikelgroep')->count(),
             'open' => $open,
         ]);
     }
 
 
     // MAX – Epic 1 (US-1.2): Excel met dezelfde kolommen en volgorde als de
-    // import, plus tabbladen met de wijzigingen en nieuwe artikelgroepen.
+    // import, plus een tabblad met de wijzigingen.
     public function download(Request $request)
     {
         $import = $this->import();
@@ -53,9 +51,6 @@ class ExportController extends Controller
 
         $blad = [$kolommen];
         $log = [['Code', 'Veld', 'Oud', 'Nieuw']];
-        $groepen = [[
-            'Code', 'Omschrijving', 'Artikelgroep nu', 'Artikelgroep nieuw',
-        ]];
         foreach ($import->artikelen()->orderBy('id')->get() as $artikel) {
             $rij = $artikel->huidig;
             $wijzigingen = $artikel->wijzigingen();
@@ -65,20 +60,9 @@ class ExportController extends Controller
             foreach ($wijzigingen as $w) {
                 $log[] = [$artikel->code, $w['veld'], $w['oud'], $w['nieuw']];
             }
-            if ($artikel->nieuwe_artikelgroep) {
-                $groepen[] = [
-                    $artikel->code,
-                    $rij['Omschrijving'] ?? '',
-                    $rij['Artikelgroep'] ?? '',
-                    $artikel->nieuwe_artikelgroep,
-                ];
-            }
         }
 
         $tabbladen = ['Artikelen' => $blad, 'Wijzigingen' => $log];
-        if (count($groepen) > 1) {
-            $tabbladen['Artikelgroepen'] = $groepen;
-        }
 
         $pad = tempnam(sys_get_temp_dir(), 'export');
         Bestand::schrijf($tabbladen, $pad);

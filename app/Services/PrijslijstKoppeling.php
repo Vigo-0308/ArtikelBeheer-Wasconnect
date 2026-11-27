@@ -10,6 +10,9 @@
 //  - begin:  cijfers van het Exact-veld (tot de eerste . of /) zijn het
 //            begin van de cijfers in de lijst. Blåkläder:
 //            BKL-175018329900b ↔ 175018329900D96; Ballyclare: 12708/230.
+//            Met een kleurkolom (Ballyclare/Haen: één artikelnr in veel
+//            kleuren) kiest elk artikel de best passende regel: model uit
+//            het Exact-veld of de Code, plus kleur(nummer) en productnaam.
 //  - model:  modelnummer + maat uit de Exact-code, kleur uit de lijst staat
 //            in de omschrijving. Tricorp: 33-101001n.3XL ↔ 101001/Navy/3XL.
 //  - kopje:  geen artikelcode per regel; de modelcode staat in een
@@ -67,6 +70,13 @@ class PrijslijstKoppeling
         }
         if ($methode === 'kopje') {
             yield from $this->regelsMetKopjes(
+                $prijsregels, $artikelen, $instelling
+            );
+
+            return;
+        }
+        if ($methode === 'begin' && ($instelling['kleur'] ?? '') !== '') {
+            yield from $this->regelsPerArtikel(
                 $prijsregels, $artikelen, $instelling
             );
 
@@ -223,6 +233,139 @@ class PrijslijstKoppeling
             };
             $nieuw = $past * 1000 + strlen($r['kleur']);
             if ($past > 0 && $nieuw > $score) {
+                [$winnaar, $score] = [$nr, $nieuw];
+            }
+        }
+
+        return $winnaar;
+    }
+
+
+    // MAX – Epic 3: methode "begin" met een kleurkolom. Werkt per artikel
+    // (welke regel past het best), dus de lijst gaat in zijn geheel in het
+    // geheugen; zulke lijsten (Ballyclare/Haen) zijn klein. Regels zonder
+    // cijfers in de koppelkolom zijn kopjes ("THE FOOD COLLECTION") of een
+    // herhaalde kopregel; die tellen niet mee.
+    private function regelsPerArtikel(
+        iterable $prijsregels,
+        array $artikelen,
+        array $instelling,
+    ): \Generator {
+        $regels = [];
+        foreach ($prijsregels as $regel) {
+            $sleutel = (string) ($regel[$instelling['sleutel']] ?? '');
+            if (self::cijfers($sleutel) !== '') {
+                $regels[] = $regel;
+            }
+        }
+
+        // 1. Per artikel de best passende regel zoeken.
+        $beste = [];   // regelnummer => [artikel-ids]
+        foreach ($artikelen as $id => $rij) {
+            $winnaar = $this->besteKleurRegel($rij, $regels, $instelling);
+            if ($winnaar !== null) {
+                $beste[$winnaar][] = $id;
+            }
+        }
+
+        // 2. Uitkomst in de volgorde van de lijst, met de kleur erbij.
+        foreach ($regels as $nr => $regel) {
+            $inkoop = self::prijs($regel, $instelling['inkoop']);
+            $advies = self::prijs($regel, $instelling['advies']);
+            $sleutel = trim((string) ($regel[$instelling['sleutel']] ?? ''));
+            $kleur = trim((string) ($regel[$instelling['kleur']] ?? ''));
+            if ($kleur !== '') {
+                $sleutel .= ' · '.$kleur;
+            }
+            if (! isset($beste[$nr])) {
+                yield $this->uitkomst(
+                    $sleutel, null, null, $inkoop, $advies, false
+                );
+
+                continue;
+            }
+            foreach ($beste[$nr] as $id) {
+                yield $this->uitkomst(
+                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false
+                );
+            }
+        }
+    }
+
+
+    // MAX – Epic 3: nummer van de regel die het best bij dit artikel past.
+    // Punten: model uit het Exact-veld (4) en/of uit de Code (5; die is
+    // betrouwbaarder), kleurcode als los stukje in Code of Exact-veld (2),
+    // kleur in Code of omschrijving (2, alleen de eerste kleur: 1, ook in
+    // de Code zelf: +1), een woord uit de productnaam (1). Zonder passend
+    // model nooit een koppeling. Bij gelijke punten wint de eerste regel.
+    private function besteKleurRegel(
+        array $rij,
+        array $regels,
+        array $instelling,
+    ): ?int {
+        $veld = trim((string) ($rij[$instelling['veld']] ?? ''));
+        $code = (string) ($rij['Code'] ?? '');
+        // [model, punten]
+        $modellen = [
+            [self::cijfers(preg_split('/[.\/]/', $veld)[0]), 4],
+            [preg_match('/\d{5,}/', $code, $m) ? $m[0] : '', 5],
+        ];
+        $omschrijving = (string) ($rij['Omschrijving'] ?? '');
+        $stukjes = self::stukjes($code.' '.$omschrijving);
+        $codes = array_map(
+            fn ($s) => ltrim($s, '0'), self::stukjes($code.' '.$veld)
+        );
+        $kolom = fn (array $regel, string $naam) => trim((string) (
+            $regel[$instelling[$naam] ?? ''] ?? ''
+        ));
+
+        $winnaar = null;
+        $score = 0;
+        foreach ($regels as $nr => $regel) {
+            $lijst = self::cijfers($kolom($regel, 'sleutel'));
+            $punten = 0;
+            foreach ($modellen as [$model, $waarde]) {
+                if (strlen($model) >= 5 && str_starts_with($lijst, $model)) {
+                    $punten += $waarde;
+                }
+            }
+            if ($punten === 0) {
+                continue;
+            }
+
+            // Kleurcode als los stukje: HAE-74155-6106, 96010/854/G001.
+            $kleurnr = ltrim(self::plat($kolom($regel, 'kleurnr')), '0');
+            if (strlen($kleurnr) >= 3 && in_array($kleurnr, $codes, true)) {
+                $punten += 2;
+            }
+
+            // Kleur: voluit ("witmetnavy" gaat voor "wit"), of als
+            // Exact-afkortingen achter elkaar ("Navy / Royal Blue" = DBL KBL).
+            // Staat de kleur ook in de Code zelf, dan telt hij 1 extra: bij
+            // HAE-74033-NAVY "Kara PK KBL" wint de code.
+            $kleur = $kolom($regel, 'kleur');
+            $kleurLengte = self::kleurPast($kleur, $code.' '.$omschrijving);
+            if (self::kleurPast($kleur, $code) > 0) {
+                $punten += 1;
+            }
+            if ($kleurLengte > 0) {
+                $punten += 2;
+            } elseif (str_contains($kleur, '/')
+                && self::afkortingen(strtok($kleur, '/'), $stukjes)) {
+                // Alleen de eerste kleur past: "Zwart/Groen" ≈ Black / Grey.
+                $punten += 1;
+            }
+
+            // Een woord uit de productnaam: "Milo herenjas", "Jacket Troy".
+            $woorden = self::stukjes($kolom($regel, 'product'));
+            $woorden = array_filter($woorden, fn ($w) => strlen($w) >= 3);
+            if (array_intersect($woorden, $stukjes)) {
+                $punten += 1;
+            }
+
+            $nieuw = $punten * 100 + $kleurLengte;
+            if ($nieuw > $score) {
                 [$winnaar, $score] = [$nr, $nieuw];
             }
         }
@@ -411,6 +554,72 @@ class PrijslijstKoppeling
         usort($varianten, fn ($a, $b) => strlen($b) <=> strlen($a));
 
         return $varianten;
+    }
+
+
+    // MAX – Epic 3: past de kleur uit de lijst bij deze tekst? Voluit
+    // ("witmetnavy" gaat voor "wit") of als Exact-afkortingen achter elkaar
+    // ("Navy / Royal Blue" = DBL KBL). Hoe hoger, hoe preciezer; 0 = nee.
+    private static function kleurPast(string $kleur, string $tekst): int
+    {
+        $plat = self::plat($tekst);
+        foreach (self::kleurvarianten($kleur) as $variant) {
+            if (str_contains($plat, $variant)) {
+                return strlen($variant);
+            }
+        }
+
+        return 10 * self::afkortingen($kleur, self::stukjes($tekst));
+    }
+
+
+    // MAX – Epic 3: losse woorden, klein en zonder accenten:
+    // "BLY-18006-DBL/KBL" → bly, 18006, dbl, kbl.
+    private static function stukjes(string $tekst): array
+    {
+        $ascii = mb_strtolower(Str::ascii($tekst));
+
+        return preg_split('/[^a-z0-9]+/', $ascii, -1, PREG_SPLIT_NO_EMPTY);
+    }
+
+
+    /**
+     * MAX – Epic 3: staat de kleur uit de lijst als Exact-afkortingen achter
+     * elkaar in de tekst? "Navy / Royal Blue" past bij "DBL-KBL", niet bij
+     * "KBL-DBL". De afkortingen staan in config wasconnect.kleur_afkortingen.
+     *
+     * @param  array<int, string>  $stukjes  losse woorden van het artikel
+     * @return int aantal kleurdelen dat past (0 = past niet)
+     */
+    private static function afkortingen(string $kleur, array $stukjes): int
+    {
+        static $lijst = null;
+        $lijst ??= (array) config('wasconnect.kleur_afkortingen', []);
+        $opties = [];
+        foreach (explode('/', $kleur) as $deel) {
+            $deel = self::plat($deel);
+            if ($deel !== '') {
+                $opties[] = array_merge([$deel], $lijst[$deel] ?? []);
+            }
+        }
+        $aantal = count($opties);
+        if ($aantal === 0) {
+            return 0;
+        }
+        for ($i = 0; $i + $aantal <= count($stukjes); $i++) {
+            $past = true;
+            foreach ($opties as $j => $mogelijk) {
+                if (! in_array($stukjes[$i + $j], $mogelijk, true)) {
+                    $past = false;
+                    break;
+                }
+            }
+            if ($past) {
+                return $aantal;
+            }
+        }
+
+        return 0;
     }
 
 

@@ -25,7 +25,7 @@ alles goed kan zetten.
 De regel staat niet in de code, maar in de config. Zo kan de klant hem
 later zelf veranderen zonder dat er iets geprogrammeerd hoeft te worden.
 
-[`config/wasconnect.php:160-161`](../config/wasconnect.php#L160-L161)
+[`config/wasconnect.php:179-180`](../config/wasconnect.php#L179-L180)
 
 ```php
 // VIGO – Epic 4 (US-4.3): btw-code verkoop moet altijd VH zijn
@@ -80,7 +80,7 @@ vinden.
 Op het scherm Artikelen staat een knop met het aantal foute artikelen
 erachter.
 
-[`resources/views/artikelen.blade.php:53-59`](../resources/views/artikelen.blade.php#L53-L59)
+[`resources/views/artikelen.blade.php:45-51`](../resources/views/artikelen.blade.php#L45-L51)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.3): btw-code overal VH --}}
@@ -99,7 +99,7 @@ erachter.
 
 De knop stuurt je naar deze route:
 
-[`routes/web.php:47-49`](../routes/web.php#L47-L49)
+[`routes/web.php:39-41`](../routes/web.php#L39-L41)
 
 ```php
 // VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten
@@ -109,7 +109,7 @@ Route::post('/artikelen/btw-verkoop', [Artikel::class, 'btwAlles'])
 
 En die route roept deze functie aan:
 
-[`app/Http/Controllers/ArtikelController.php:196-212`](../app/Http/Controllers/ArtikelController.php#L196-L212)
+[`app/Http/Controllers/ArtikelController.php:158-174`](../app/Http/Controllers/ArtikelController.php#L158-L174)
 
 ```php
 // VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten.
@@ -150,7 +150,7 @@ Wat gebeurt er?
 Dennis heeft een lijstje gemaakt van velden die je mag aanpassen. Jij
 hebt daar de prijzen en de btw-code aan toegevoegd.
 
-[`app/Http/Controllers/ArtikelController.php:16-23`](../app/Http/Controllers/ArtikelController.php#L16-L23)
+[`app/Http/Controllers/ArtikelController.php:15-22`](../app/Http/Controllers/ArtikelController.php#L15-L22)
 
 ```php
 // DENNIS / VIGO – Epic 2 en 4: invoerveld => Exact-veld.
@@ -169,7 +169,7 @@ Code), kan niemand aanpassen.
 
 ### 4b. De invulvakjes in de tabel
 
-[`resources/views/artikelen.blade.php:217-231`](../resources/views/artikelen.blade.php#L217-L231)
+[`resources/views/artikelen.blade.php:184-198`](../resources/views/artikelen.blade.php#L184-L198)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.2, US-4.3): prijzen en btw-code --}}
@@ -198,14 +198,14 @@ Code), kan niemand aanpassen.
   het eind van dezelfde regel.
 
 De kolomkoppen staan op
-[`resources/views/artikelen.blade.php:116-118`](../resources/views/artikelen.blade.php#L116-L118).
+[`resources/views/artikelen.blade.php:108-110`](../resources/views/artikelen.blade.php#L108-L110).
 
 ### 4c. Opslaan: is het wel een bedrag?
 
 Als je op **Opslaan** drukt, komt alles binnen in `update`. Jouw stukje
 controleert de prijzen en de btw-code.
 
-[`app/Http/Controllers/ArtikelController.php:111-121`](../app/Http/Controllers/ArtikelController.php#L111-L121)
+[`app/Http/Controllers/ArtikelController.php:108-118`](../app/Http/Controllers/ArtikelController.php#L108-L118)
 
 ```php
 // VIGO – Epic 4 (US-4.2): prijs is een bedrag, btw in hoofdletters
@@ -235,14 +235,14 @@ if ($invoer === 'btw_verkoop') {
 
 | Wat                          | Waar                                           |
 |------------------------------|------------------------------------------------|
-| Spelregel "VH"               | `config/wasconnect.php:160`                    |
+| Spelregel "VH"               | `config/wasconnect.php:179`                    |
 | Controle btw-code            | `app/Services/ArtikelControle.php:55`          |
-| Knop "overal VH"             | `resources/views/artikelen.blade.php:53`       |
-| Route                        | `routes/web.php:47`                            |
-| `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:196` |
-| Bewerkbare velden            | `app/Http/Controllers/ArtikelController.php:16`  |
-| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:217`      |
-| Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:111` |
+| Knop "overal VH"             | `resources/views/artikelen.blade.php:45`       |
+| Route                        | `routes/web.php:39`                            |
+| `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:158` |
+| Bewerkbare velden            | `app/Http/Controllers/ArtikelController.php:15`  |
+| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:184`      |
+| Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:108` |
 
 ## Hulpjes van anderen die je gebruikt
 

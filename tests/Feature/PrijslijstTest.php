@@ -337,4 +337,94 @@ class PrijslijstTest extends TestCase
         $this->assertTrue($uit[0]['inkoop_wijkt_af']);
         $this->assertFalse($uit[3]['inkoop_wijkt_af']);
     }
+
+
+    // MAX – Epic 3: Ballyclare/Haen, één artikelnr in meerdere kleuren.
+    // Elk artikel kiest de regel met de juiste kleur, ook als het Exact-veld
+    // een verkeerd model noemt (Milo heeft 74155 i.p.v. 74160).
+    public function test_ballyclare_kiest_regel_met_juiste_kleur(): void
+    {
+        $artikel = fn ($code, $veld, $omschrijving) => [
+            'Code' => $code, 'Artikelcode leverancier' => $veld,
+            'Omschrijving' => $omschrijving,
+            'Inkoopprijs' => 0, 'Verkoopprijs' => 0,
+        ];
+        $artikelen = [
+            1 => $artikel('HAE-74155-6106', '74155', 'Mila jasje Wit met Navy'),
+            2 => $artikel('HAE-74160-6106', '74155', 'Milo jas Wit met Navy'),
+            3 => $artikel('HAE-74033-NAVY', '74033/270', 'Kara jasje PK KBL'),
+            4 => $artikel('BLY-12708-WIT', '12708/230', 'Foodoverall Wit'),
+        ];
+        $regel = fn ($nr, $kleurnr, $kleur, $naam) => [
+            'Artikelnr' => $nr, 'Kleurnr' => $kleurnr, 'Kleur' => $kleur,
+            'Product naam' => $naam, 'Adviesprijs' => 40,
+            'HAEN A (50%)' => 20,
+        ];
+        $lijst = [
+            $regel(74155, 6104, 'Wit met magic azur', 'Mila damesjasje'),
+            $regel(74155, 6106, 'Wit met navy', 'Mila damesjasje'),
+            $regel(74160, 6106, 'Wit met navy', 'Milo herenjas'),
+            $regel(74033, 6100, 'Wit', 'Kara damesjasje'),
+            $regel(74033, '0600', 'Navy', 'Kara damesjasje'),
+        ];
+        $uit = (new PrijslijstKoppeling())->vergelijk($lijst, $artikelen, [
+            'methode' => 'begin', 'leverancier' => '',
+            'sleutel' => 'Artikelnr', 'veld' => 'Artikelcode leverancier',
+            'kleur' => 'Kleur', 'kleurnr' => 'Kleurnr',
+            'product' => 'Product naam',
+            'inkoop' => 'HAEN A (50%)', 'advies' => 'Adviesprijs',
+        ]);
+
+        $this->assertSame(
+            [null, 1, 2, null, 3], array_column($uit, 'artikel_id')
+        );
+        $this->assertSame('74155 · Wit met navy', $uit[1]['sleutel']);
+    }
+
+
+    // MAX – Epic 3: Ballyclare-werkkleding (Engelse lijst). Kleuren staan
+    // in Exact als afkortingen (DBL-KBL = Navy / Royal Blue, volgorde
+    // telt) en kopjes in de lijst tellen niet mee.
+    public function test_ballyclare_werkkleding_kleur_als_afkorting(): void
+    {
+        $artikel = fn ($code, $veld, $omschrijving) => [
+            'Code' => $code, 'Artikelcode leverancier' => $veld,
+            'Omschrijving' => $omschrijving,
+            'Inkoopprijs' => 0, 'Verkoopprijs' => 0,
+        ];
+        $artikelen = [
+            1 => $artikel('BLY-18006-DBL-KBL', '18006/480', 'Patrick DBL/KBL'),
+            2 => $artikel('BLY-18006-KBL-DBL', '18006/480', 'Patrick KBL/DBL'),
+            3 => $artikel('BLY-58000-ZW', '58000/230', 'Werkbroek Daniel ZW'),
+            // Verkeerd nummer in Exact; de Code wint.
+            4 => $artikel('BLY-33400-ZW-GR', '32400/801', 'T-Shirt Vincent'),
+        ];
+        $regel = fn ($nr, $kleurcode, $kleur, $naam) => [
+            'Product code' => $nr, 'Colour code' => $kleurcode,
+            'Colour' => $kleur, 'Product name' => $naam,
+            'RRP' => 40, 'AA-4640' => 20,
+        ];
+        $lijst = [
+            $regel('THE CAPTURE COLLECTION', '', '', ''),
+            $regel('Product code', 'Colour code', 'Colour', 'Product name'),
+            $regel('18006/480', 'A002', 'Royal Blue / Navy', 'Patrick'),
+            $regel('18006/480', 'B002', 'Navy / Royal Blue', 'Patrick'),
+            $regel('32400/801', 'G001', 'Black / Grey', 'Polo shirt Aaron'),
+            $regel('33400/821', 'G001', 'Black / Grey', 'T-shirt Vincent'),
+            $regel('58000/230', '0600', 'Navy', 'Trouser Daniel'),
+            $regel('58000/230', '6200', 'Black', 'Trouser Daniel'),
+        ];
+        $uit = (new PrijslijstKoppeling())->vergelijk($lijst, $artikelen, [
+            'methode' => 'begin', 'leverancier' => '',
+            'sleutel' => 'Product code', 'veld' => 'Artikelcode leverancier',
+            'kleur' => 'Colour', 'kleurnr' => 'Colour code',
+            'product' => 'Product name',
+            'inkoop' => 'AA-4640', 'advies' => 'RRP',
+        ]);
+
+        // De twee kopregels vallen weg; er blijven 6 regels over.
+        $this->assertSame(
+            [2, 1, null, 4, null, 3], array_column($uit, 'artikel_id')
+        );
+    }
 }

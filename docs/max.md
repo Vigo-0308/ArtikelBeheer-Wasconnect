@@ -13,7 +13,7 @@ binnen en de deur naar buiten gemaakt:
 
 Daarnaast heb je de **basis** gemaakt (layout, menu, stijl, database) en
 in Epic 3 meegeholpen: meerdere grote prijslijsten tegelijk,
-leveranciers herkennen, onbekende leveranciers opruimen.
+leveranciers herkennen, onbekende leveranciers opzoeken.
 
 Zie de tool als een **kopieerapparaat met een gum**: jij zorgt dat het
 papier erin gaat (importeren), de anderen gummen en verbeteren, en jij
@@ -48,6 +48,22 @@ Het slimme idee: we bewaren elk artikel **twee keer**.
 
 Zo kunnen we later precies zien wat er veranderd is. `json` betekent dat
 de hele rij (alle 37 kolommen) in één vakje past.
+
+Het vakje `nieuwe_artikelgroep` is later weer weggehaald, omdat Exact de
+artikelgroep niet via import kan wijzigen. Dat doet een tweede migratie:
+
+[`database/migrations/2026_11_27_000000_drop_nieuwe_artikelgroep_from_artikelen.php:13-18`](../database/migrations/2026_11_27_000000_drop_nieuwe_artikelgroep_from_artikelen.php#L13-L18)
+
+```php
+public function up(): void
+{
+    Schema::table('artikelen', function (Blueprint $table) {
+        $table->dropColumn('nieuwe_artikelgroep');
+    });
+}
+```
+
+Heb je de database al? Draai dan `php artisan migrate`.
 
 ### 1b. Het Artikel-model
 
@@ -266,12 +282,11 @@ rapport wordt getoond op
 
 ## 3. Exporteren (US-1.2)
 
-[`app/Http/Controllers/ExportController.php:54-87`](../app/Http/Controllers/ExportController.php#L54-L87)
+[`app/Http/Controllers/ExportController.php:52-71`](../app/Http/Controllers/ExportController.php#L52-L71)
 
 ```php
 $blad = [$kolommen];
 $log = [['Code', 'Veld', 'Oud', 'Nieuw']];
-// ...
 foreach ($import->artikelen()->orderBy('id')->get() as $artikel) {
     $rij = $artikel->huidig;
     $wijzigingen = $artikel->wijzigingen();
@@ -281,17 +296,18 @@ foreach ($import->artikelen()->orderBy('id')->get() as $artikel) {
     foreach ($wijzigingen as $w) {
         $log[] = [$artikel->code, $w['veld'], $w['oud'], $w['nieuw']];
     }
-    // ... nieuwe artikelgroepen op een eigen tabblad ...
 }
 ```
 
-Het Excel-bestand krijgt tabbladen:
+Het Excel-bestand krijgt twee tabbladen:
 
 1. **Artikelen** – precies dezelfde kolommen in dezelfde volgorde als
    de import. Daardoor kan het zo terug naar Exact.
 2. **Wijzigingen** – een logboek: welke code, welk veld, oud, nieuw.
-3. **Artikelgroepen** – alleen als er nieuwe groepen zijn (Exact kan die
-   niet importeren, die moeten met de hand).
+
+Een tabblad voor nieuwe artikelgroepen is er niet meer: Exact kan de
+artikelgroep niet via import wijzigen. De tool laat het voorstel alleen
+zien op het scherm Artikelen.
 
 Het vinkje "Alleen gewijzigde artikelen" laat ongewijzigde regels weg.
 
@@ -377,7 +393,7 @@ foreach ($request->file('bestanden') as $bestand) {
 
 ### 4c. Welke leverancier is dit?
 
-[`app/Http/Controllers/PrijslijstController.php:396-417`](../app/Http/Controllers/PrijslijstController.php#L396-L417)
+[`app/Http/Controllers/PrijslijstController.php:398-420`](../app/Http/Controllers/PrijslijstController.php#L398-L420)
 
 ```php
 $naam = PrijslijstKoppeling::plat($bestandsnaam);
@@ -410,27 +426,116 @@ in [`app/Services/PrijslijstKoppeling.php`](../app/Services/PrijslijstKoppeling.
 
 | Methode | Voorbeeld                                       | Waar           |
 |---------|-------------------------------------------------|----------------|
-| begin   | Exact `BKL-175018329900b` ↔ lijst `175018329900D96` | regel 316  |
-| model   | `33-101001n.3XL` ↔ model 101001 + kleur + maat | regel 331     |
-| kopje   | Bestex: modelcode staat in een tussenkopje      | regel 117     |
+| begin   | Exact `BKL-175018329900b` ↔ lijst `175018329900D96` | regel 459  |
+| model   | `33-101001n.3XL` ↔ model 101001 + kleur + maat | regel 474     |
+| kopje   | Bestex: modelcode staat in een tussenkopje      | regel 127     |
 
 Bij "model" vergelijken we ook de **kleur**. Omdat Dennis de
 omschrijvingen vertaalt (`Black` → `zwart`), zoekt
-[`kleurvarianten`](../app/Services/PrijslijstKoppeling.php#L388) naar
+[`kleurvarianten`](../app/Services/PrijslijstKoppeling.php#L531) naar
 allebei.
+
+### 4e. Ballyclare: de juiste kleur kiezen
+
+Van Ballyclare zijn er **twee** prijslijsten:
+
+| Lijst               | Kolommen                                       | Artikelen in Exact |
+|---------------------|------------------------------------------------|--------------------|
+| Haen (zorgkleding)  | Artikelnr, Kleurnr, Kleur, Product naam        | `HAE-74155-6106`   |
+| Werkkleding (Engels)| Product code, Colour code, Colour, Product name | `BLY-18006-DBL-KBL` |
+
+Het profiel kent beide. Staat er een lijstje kolomnamen, dan pakt de tool
+de eerste die in het bestand staat:
+
+[`config/wasconnect.php:160-169`](../config/wasconnect.php#L160-L169)
+
+```php
+'ballyclare' => $profiel([
+    'naam' => 'Ballyclare', 'methode' => 'begin',
+    'sleutel' => ['Artikelnr', 'Product code'],
+    'veld' => 'Artikelcode leverancier',
+    'kleur' => ['Kleur', 'Colour'],
+    'kleurnr' => ['Kleurnr', 'Colour code'],
+    'product' => ['Product naam', 'Product name'],
+    'inkoop' => ['HAEN A (50%)', 'AA-4640'],
+    'advies' => ['Adviesprijs', 'RRP'],
+]),
+```
+
+In beide lijsten staat één artikelnummer meerdere keren, één regel per
+kleur. "begin" koppelt alleen op het nummer, dus dan pakt elk artikel de
+**eerste** regel, ook als dat de verkeerde kleur is.
+
+Heeft het profiel een kleurkolom, dan draaien we het om: elk artikel
+zoekt **zelf** de regel die het best past
+([`app/Services/PrijslijstKoppeling.php:302-374`](../app/Services/PrijslijstKoppeling.php#L302-L374)).
+Elke regel krijgt punten:
+
+| Wat past?                                              | Punten |
+|--------------------------------------------------------|--------|
+| Nummer uit "Artikelcode leverancier" (`18006/480`)     | 4      |
+| Nummer uit de Code (`HAE-74160-6106` → `74160`)        | 5      |
+| Kleurcode als los stukje (`-6106`, `96010/854/G001`)   | 2      |
+| Kleur in Code of omschrijving                          | 2      |
+| ...alleen de eerste kleur past ("Zwart/Groen")         | 1      |
+| Kleur staat ook in de Code zelf (`HAE-74033-NAVY`)     | +1     |
+| Een woord uit de productnaam (`Milo`, `Vincent`)       | 1      |
+
+[`app/Services/PrijslijstKoppeling.php:328-335`](../app/Services/PrijslijstKoppeling.php#L328-L335)
+
+```php
+foreach ($modellen as [$model, $waarde]) {
+    if (strlen($model) >= 5 && str_starts_with($lijst, $model)) {
+        $punten += $waarde;
+    }
+}
+if ($punten === 0) {
+    continue;
+}
+```
+
+Zonder passend nummer nooit een koppeling. De regel met de meeste punten
+wint. De Code telt iets zwaarder dan "Artikelcode leverancier", omdat dat
+veld in Exact soms verkeerd is overgetypt (de Milo-jas heeft het nummer
+van de Mila-jas, het T-shirt Vincent dat van de polo Aaron).
+
+**Kleuren als afkorting.** In Exact staan kleuren als afkorting
+(`DBL` = donkerblauw = navy, `KBL` = korenblauw = royal blue). Welke
+afkorting bij welke kleur hoort, staat in de config:
+
+[`config/wasconnect.php:100-109`](../config/wasconnect.php#L100-L109)
+
+```php
+'kleur_afkortingen' => [
+    'navy' => ['dbl', 'navy', 'marine'],
+    'royalblue' => ['kbl', 'rb'], 'royal' => ['kbl', 'rb'],
+    'black' => ['zw', 'zwart'], 'grey' => ['gr', 'grijs'],
+    // ...
+],
+```
+
+"Navy / Royal Blue" past dan bij `DBL-KBL`, en niet bij `KBL-DBL`: de
+volgorde telt ([`afkortingen`](../app/Services/PrijslijstKoppeling.php#L594)).
+Komt er een nieuwe afkorting bij, zet hem dan in dit lijstje.
+
+**Kopjes tellen niet mee.** De werkkleding-lijst heeft tussenkopjes
+("THE FOOD COLLECTION") en herhaalt de kopregel. Regels zonder cijfers in
+de koppelkolom slaan we over
+([regel 249](../app/Services/PrijslijstKoppeling.php#L249)). Zulke
+lijsten zijn klein, dus ze mogen in één keer in het geheugen.
+
+Op het scherm Prijslijst kies je bij "begin" de kolommen voor kleur,
+kleurnummer en productnaam
+([`resources/views/prijslijst.blade.php:130-138`](../resources/views/prijslijst.blade.php#L130-L138)).
+Laat je de kleur leeg, dan werkt "begin" zoals altijd.
 
 ---
 
-## 5. Epic 2 en 3: kleine extra's
+## 5. Epic 3: onbekende leveranciers
 
-### Alle artikelgroepen in één keer
+### Onbekende leveranciers opzoeken
 
-[`app/Http/Controllers/ArtikelController.php:175-193`](../app/Http/Controllers/ArtikelController.php#L175-L193)
-– zoals Dennis' "alles verbeteren", maar dan voor de artikelgroep.
-
-### Onbekende leveranciers opruimen
-
-[`app/Http/Controllers/ArtikelController.php:216-234`](../app/Http/Controllers/ArtikelController.php#L216-L234)
+[`app/Http/Controllers/ArtikelController.php:178-196`](../app/Http/Controllers/ArtikelController.php#L178-L196)
 
 ```php
 foreach ($this->import()->artikelen()->cursor() as $artikel) {
@@ -447,11 +552,11 @@ ksort($codes, SORT_NATURAL);
 Tel per onbekende code hoeveel artikelen ermee. `SORT_NATURAL` sorteert
 zoals een mens: `2, 10, 100` in plaats van `10, 100, 2`.
 
-Verwijderen (één code of alles) staat op
-[regel 240-273](../app/Http/Controllers/ArtikelController.php#L240-L273).
-Artikelen **zonder** code of van een **bekende** leverancier blijven
-altijd staan. Het scherm is
+Het scherm is
 [`resources/views/leveranciers-onbekend.blade.php`](../resources/views/leveranciers-onbekend.blade.php).
+Het laat alleen zien welke codes onbekend zijn, met een link "Bekijk
+artikelen" per code. **Verwijderen kan hier niet**: leveranciers pas je
+aan in Exact zelf, niet via dit bestand.
 
 ---
 
@@ -460,10 +565,12 @@ altijd staan. Het scherm is
 | Test                                     | Wat wordt gecontroleerd?                       |
 |------------------------------------------|------------------------------------------------|
 | `tests/Feature/ExampleTest.php`          | `/` stuurt door naar Importeren.               |
-| `tests/Feature/OnbekendeLeveranciersTest.php` | Verwijderen per code en alles; bekende blijven. |
+| `tests/Feature/OnbekendeLeveranciersTest.php` | Alleen onbekende codes in beeld, geen verwijderen. |
 | `tests/Feature/PrijslijstTest.php:129`   | 60.000 + 12.000 regels tegelijk, overnemen.    |
 | `tests/Feature/PrijslijstTest.php:197`   | Kapot bestand: de rest gaat door.              |
 | `tests/Feature/PrijslijstTest.php:213`   | Bestex (kopje), Tricorp (kleur), Blåkläder (begin). |
+| `tests/Feature/PrijslijstTest.php:345`   | Ballyclare/Haen: juiste kleur, ook bij verkeerd nummer. |
+| `tests/Feature/PrijslijstTest.php:388`   | Ballyclare-werkkleding: afkortingen, volgorde, kopjes. |
 
 ---
 
@@ -471,14 +578,14 @@ altijd staan. Het scherm is
 
 | Wat                          | Waar                                                  |
 |------------------------------|-------------------------------------------------------|
-| Database                     | `database/migrations/2026_11_16_000000_...php`        |
+| Database                     | `database/migrations/2026_11_*.php` (2 stuks)         |
 | Artikel (`veld`, `zet`)      | `app/Models/Artikel.php:22`                           |
 | Laatste import               | `app/Models/Import.php:25`, `Controller.php:13`       |
 | Bedragen                     | `app/Services/Bedrag.php`                             |
 | Excel/CSV lezen en schrijven | `app/Services/Bestand.php`                            |
 | Importeren + rapport         | `app/Http/Controllers/ImportController.php:24`        |
-| Exporteren                   | `app/Http/Controllers/ExportController.php:48`        |
+| Exporteren                   | `app/Http/Controllers/ExportController.php:46`        |
 | Prijslijsten uploaden        | `app/Http/Controllers/PrijslijstController.php:102`   |
-| Profiel herkennen            | `app/Http/Controllers/PrijslijstController.php:396`   |
-| Onbekende leveranciers       | `app/Http/Controllers/ArtikelController.php:216`      |
+| Profiel herkennen            | `app/Http/Controllers/PrijslijstController.php:398`   |
+| Onbekende leveranciers       | `app/Http/Controllers/ArtikelController.php:178`      |
 | Layout en stijl              | `resources/views/layouts/app.blade.php`, `public/css/app.css` |
