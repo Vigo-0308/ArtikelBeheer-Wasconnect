@@ -6,8 +6,6 @@ namespace App\Services;
 
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class Bestand
 {
@@ -382,28 +380,153 @@ class Bestand
 
     /**
      * MAX – Epic 1 (US-1.2): schrijft een werkmap met één of meer tabbladen.
+     * We schrijven de xlsx zelf, regel voor regel naar schijf. Met
+     * PhpSpreadsheet raakte het geheugen op bij duizenden artikelen.
      *
      * @param  array<string, array<int, array<int, mixed>>>  $tabbladen
      *     [naam => regels], de eerste regel is de kop
      */
     public static function schrijf(array $tabbladen, string $pad): void
     {
-        $werkmap = new Spreadsheet();
-        $werkmap->removeSheetByIndex(0);
+        $zip = new \ZipArchive();
+        $zip->open($pad, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $tijdelijk = [];
+        $bladen = $relaties = $types = '';
+        $nr = 0;
         foreach ($tabbladen as $naam => $regels) {
-            $blad = $werkmap->createSheet();
-            $blad->setTitle($naam);
-            foreach ($regels as $r => $regel) {
-                foreach (array_values($regel) as $k => $waarde) {
-                    $cel = [$k + 1, $r + 1];
-                    // Codes blijven tekst, anders vallen voorloopnullen weg.
-                    is_string($waarde)
-                        ? $blad->setCellValueExplicit($cel, $waarde, 's')
-                        : $blad->setCellValue($cel, $waarde);
-                }
-            }
+            $nr++;
+            $tijdelijk[] = $bestand = self::schrijfBlad($regels);
+            $zip->addFile($bestand, "xl/worksheets/sheet$nr.xml");
+            $bladen .= '<sheet name="'.self::xml((string) $naam).'"'
+                ." sheetId=\"$nr\" r:id=\"rId$nr\"/>";
+            $relaties .= "<Relationship Id=\"rId$nr\" Target="
+                ."\"worksheets/sheet$nr.xml\" Type=\"".self::REL
+                .'/worksheet"/>';
+            $types .= "<Override PartName=\"/xl/worksheets/sheet$nr.xml\""
+                .' ContentType="'.self::TYPE.'.worksheet+xml"/>';
         }
-        (new Xlsx($werkmap))->save($pad);
+        $stijl = $nr + 1;
+
+        $kop = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+        $pakket = 'http://schemas.openxmlformats.org/package/2006';
+        $zip->addFromString('[Content_Types].xml', $kop
+            ."<Types xmlns=\"$pakket/content-types\">"
+            .'<Default Extension="rels" ContentType="application/'
+            .'vnd.openxmlformats-package.relationships+xml"/>'
+            .'<Default Extension="xml" ContentType="application/xml"/>'
+            .'<Override PartName="/xl/workbook.xml" ContentType="'
+            .self::TYPE.'.sheet.main+xml"/>'
+            .'<Override PartName="/xl/styles.xml" ContentType="'
+            .self::TYPE.'.styles+xml"/>'
+            .$types.'</Types>');
+        $zip->addFromString('_rels/.rels', $kop
+            ."<Relationships xmlns=\"$pakket/relationships\">"
+            .'<Relationship Id="rId1" Target="xl/workbook.xml" Type="'
+            .self::REL.'/officeDocument"/></Relationships>');
+        $zip->addFromString('xl/workbook.xml', $kop
+            .'<workbook xmlns="'.self::MAIN.'" xmlns:r="'
+            .'http://schemas.openxmlformats.org/officeDocument/2006/'
+            .'relationships"><sheets>'.$bladen.'</sheets></workbook>');
+        $zip->addFromString('xl/_rels/workbook.xml.rels', $kop
+            ."<Relationships xmlns=\"$pakket/relationships\">".$relaties
+            ."<Relationship Id=\"rId$stijl\" Target=\"styles.xml\" Type=\""
+            .self::REL.'/styles"/></Relationships>');
+        $zip->addFromString('xl/styles.xml', $kop
+            .'<styleSheet xmlns="'.self::MAIN.'">'
+            .'<fonts count="1"><font><sz val="11"/><name val="Calibri"/>'
+            .'</font></fonts><fills count="1"><fill><patternFill '
+            .'patternType="none"/></fill></fills><borders count="1">'
+            .'<border/></borders><cellStyleXfs count="1"><xf/>'
+            .'</cellStyleXfs><cellXfs count="1"><xf/></cellXfs>'
+            .'</styleSheet>');
+        $zip->close();
+
+        foreach ($tijdelijk as $bestand) {
+            @unlink($bestand);
+        }
+    }
+
+
+    // MAX – Epic 1 (US-1.2): vaste namen uit het xlsx-formaat.
+    private const MAIN =
+        'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+
+
+    private const REL =
+        'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+
+    private const TYPE =
+        'application/vnd.openxmlformats-officedocument.spreadsheetml';
+
+
+    // MAX – Epic 1 (US-1.2): één tabblad als xml-bestand, regel voor regel.
+    private static function schrijfBlad(array $regels): string
+    {
+        $bestand = tempnam(sys_get_temp_dir(), 'blad');
+        $h = fopen($bestand, 'wb');
+        fwrite($h, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<worksheet xmlns="'.self::MAIN.'"><sheetData>');
+        $letters = [];
+        foreach (array_values($regels) as $r => $regel) {
+            $nr = $r + 1;
+            $xml = "<row r=\"$nr\">";
+            foreach (array_values($regel) as $k => $waarde) {
+                $ref = ($letters[$k] ??= self::kolomLetters($k)).$nr;
+                $xml .= self::cel($ref, $waarde);
+            }
+            fwrite($h, $xml.'</row>');
+        }
+        fwrite($h, '</sheetData></worksheet>');
+        fclose($h);
+
+        return $bestand;
+    }
+
+
+    // MAX – Epic 1 (US-1.2): één cel. Tekst blijft tekst, anders vallen
+    // voorloopnullen weg (00123 wordt dan 123).
+    private static function cel(string $ref, mixed $waarde): string
+    {
+        if ($waarde === null || $waarde === '') {
+            return '';
+        }
+        if (is_bool($waarde)) {
+            return "<c r=\"$ref\" t=\"b\"><v>".(int) $waarde.'</v></c>';
+        }
+        if (is_int($waarde) || (is_float($waarde) && is_finite($waarde))) {
+            return "<c r=\"$ref\"><v>".var_export($waarde, true).'</v></c>';
+        }
+
+        return "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">"
+            .self::xml((string) $waarde).'</t></is></c>';
+    }
+
+
+    // MAX – Epic 1 (US-1.2): 0 → "A", 27 → "AB".
+    private static function kolomLetters(int $index): string
+    {
+        $letters = '';
+        for ($i = $index + 1; $i > 0; $i = intdiv($i - 1, 26)) {
+            $letters = chr(65 + ($i - 1) % 26).$letters;
+        }
+
+        return $letters;
+    }
+
+
+    // MAX – Epic 1 (US-1.2): tekst veilig in xml (ook stuurtekens eruit).
+    private static function xml(string $tekst): string
+    {
+        if (! mb_check_encoding($tekst, 'UTF-8')) {
+            $tekst = mb_convert_encoding($tekst, 'UTF-8', 'Windows-1252');
+        }
+        $tekst = (string) preg_replace(
+            '/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}'
+            .'\x{10000}-\x{10FFFF}]/u', '', $tekst
+        );
+
+        return htmlspecialchars($tekst, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
 
 

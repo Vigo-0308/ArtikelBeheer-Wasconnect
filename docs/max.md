@@ -196,7 +196,7 @@ Nederlanders schrijven `€ 1.234,56`, computers willen `1234.56`.
 
 ### 2a. Excel lezen
 
-[`app/Services/Bestand.php:23-50`](../app/Services/Bestand.php#L23-L50)
+[`app/Services/Bestand.php:21-48`](../app/Services/Bestand.php#L21-L48)
 
 ```php
 public static function lees(string $pad, array $verplicht = []): array
@@ -282,7 +282,7 @@ rapport wordt getoond op
 
 ## 3. Exporteren (US-1.2)
 
-[`app/Http/Controllers/ExportController.php:52-71`](../app/Http/Controllers/ExportController.php#L52-L71)
+[`app/Http/Controllers/ExportController.php:52-76`](../app/Http/Controllers/ExportController.php#L52-L76)
 
 ```php
 $blad = [$kolommen];
@@ -291,13 +291,33 @@ foreach ($import->artikelen()->orderBy('id')->get() as $artikel) {
     $rij = $artikel->huidig;
     $wijzigingen = $artikel->wijzigingen();
     if (! $alleenGewijzigd || $wijzigingen !== []) {
-        $blad[] = array_map(fn ($k) => $rij[$k] ?? '', $kolommen);
+        $blad[] = array_map(
+            fn ($k) => self::vinkje($rij[$k] ?? ''), $kolommen
+        );
     }
     foreach ($wijzigingen as $w) {
-        $log[] = [$artikel->code, $w['veld'], $w['oud'], $w['nieuw']];
+        $log[] = [
+            $artikel->code, $w['veld'],
+            self::vinkje($w['oud']), self::vinkje($w['nieuw']),
+        ];
     }
 }
 ```
+
+**Vinkjes worden "ja".** Exact zet een vinkje (Inkoop, Verkoop,
+Voorraad, Ordergestuurd, Deelbaar, Webwinkel) als de letter `V` in het
+bestand. In de export maken we daar het woord `ja` van. Alleen een vakje
+met precies `V` verandert; `VH` (btw-code) blijft gewoon `VH`:
+[`app/Http/Controllers/ExportController.php:80-85`](../app/Http/Controllers/ExportController.php#L80-L85)
+
+```php
+private static function vinkje(mixed $waarde): mixed
+{
+    return is_string($waarde) && trim($waarde) === 'V' ? 'ja' : $waarde;
+}
+```
+
+De test staat in `tests/Feature/ExportTest.php`.
 
 Het Excel-bestand krijgt twee tabbladen:
 
@@ -311,9 +331,29 @@ zien op het scherm Artikelen.
 
 Het vinkje "Alleen gewijzigde artikelen" laat ongewijzigde regels weg.
 
+Het Excel-bestand schrijven we **zelf**, regel voor regel naar schijf:
+[`app/Services/Bestand.php:389-447`](../app/Services/Bestand.php#L389-L447).
+Eerst deden we dat met PhpSpreadsheet, maar die houdt elk vakje als
+los object in het geheugen. Bij 8.000+ artikelen × 28 kolommen raakte
+het geheugen op ("Allowed memory size exhausted"). Een xlsx is gewoon
+een **zip met XML**, dus elk tabblad gaat als XML-bestand de zip in
+([`schrijfBlad`, regel 464](../app/Services/Bestand.php#L464)).
+
 Bij het schrijven blijven codes **tekst**, anders maakt Excel van
 `00123` het getal `123`:
-[`app/Services/Bestand.php:389-406`](../app/Services/Bestand.php#L389-L406).
+[`app/Services/Bestand.php:489-503`](../app/Services/Bestand.php#L489-L503)
+
+```php
+if (is_int($waarde) || (is_float($waarde) && is_finite($waarde))) {
+    return "<c r=\"$ref\"><v>".var_export($waarde, true).'</v></c>';
+}
+
+return "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">"
+    .self::xml((string) $waarde).'</t></is></c>';
+```
+
+Getallen worden een getal-vakje, al het andere een tekst-vakje. De test
+staat in `tests/Unit/BestandSchrijfTest.php`.
 
 ---
 
@@ -325,7 +365,7 @@ Een prijslijst kan een miljoen regels hebben. Alles tegelijk inlezen
 past niet in het geheugen. Daarom lees je **regel voor regel**, net als
 een lopende band.
 
-[`app/Services/Bestand.php:62-97`](../app/Services/Bestand.php#L62-L97)
+[`app/Services/Bestand.php:60-95`](../app/Services/Bestand.php#L60-L95)
 
 ```php
 public static function doorloop(
@@ -351,12 +391,12 @@ Drie soorten bestanden, drie manieren:
 
 | Soort  | Hoe                                                      | Waar        |
 |--------|----------------------------------------------------------|-------------|
-| CSV    | Regel voor regel; raadt zelf `;` `,` of tab              | regel 101   |
-| XLSX   | Een xlsx is een **zip met XML**; we lezen de XML stroom  | regel 138   |
-| XLS    | Via PhpSpreadsheet in blokken van 50.000 regels          | regel 307   |
+| CSV    | Regel voor regel; raadt zelf `;` `,` of tab              | regel 99    |
+| XLSX   | Een xlsx is een **zip met XML**; we lezen de XML stroom  | regel 136   |
+| XLS    | Via PhpSpreadsheet in blokken van 50.000 regels          | regel 305   |
 
 De kopregel kiezen we uit de eerste 15 regels: de regel met de meeste
-gevulde vakjes ([regel 362](../app/Services/Bestand.php#L362)).
+gevulde vakjes ([regel 360](../app/Services/Bestand.php#L360)).
 
 ### 4b. Uploaden: elke lijst één keer inlezen
 

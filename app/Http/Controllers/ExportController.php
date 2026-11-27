@@ -55,10 +55,15 @@ class ExportController extends Controller
             $rij = $artikel->huidig;
             $wijzigingen = $artikel->wijzigingen();
             if (! $alleenGewijzigd || $wijzigingen !== []) {
-                $blad[] = array_map(fn ($k) => $rij[$k] ?? '', $kolommen);
+                $blad[] = array_map(
+                    fn ($k) => self::vinkje($rij[$k] ?? ''), $kolommen
+                );
             }
             foreach ($wijzigingen as $w) {
-                $log[] = [$artikel->code, $w['veld'], $w['oud'], $w['nieuw']];
+                $log[] = [
+                    $artikel->code, $w['veld'],
+                    self::vinkje($w['oud']), self::vinkje($w['nieuw']),
+                ];
             }
         }
 
@@ -69,5 +74,13 @@ class ExportController extends Controller
         $naam = 'artikelen-wasconnect-'.now()->format('Y-m-d').'.xlsx';
 
         return response()->download($pad, $naam)->deleteFileAfterSend();
+    }
+
+
+    // MAX – Epic 1 (US-1.2): Exact zet een vinkje als "V" (Inkoop,
+    // Verkoop, Voorraad, ...). In de export wordt dat "ja".
+    private static function vinkje(mixed $waarde): mixed
+    {
+        return is_string($waarde) && trim($waarde) === 'V' ? 'ja' : $waarde;
     }
 }
