@@ -1,7 +1,7 @@
 <?php
 
 // DENNIS – Epic 2: artikelen controleren, bewerken en voorstellen overnemen.
-// Aangevuld door Vigo (Epic 4: prijzen, btw) en Max (Epic 2 en 3).
+// Aangevuld door Vigo (Epic 4: prijzen, btw) en Max (Epic 3).
 
 namespace App\Http\Controllers;
 
@@ -9,7 +9,6 @@ use App\Models\Artikel;
 use App\Services\Bedrag;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 
 class ArtikelController extends Controller
 {
@@ -30,9 +29,7 @@ class ArtikelController extends Controller
         $controle = $this->controle();
         $alle = $this->import()->artikelen()->orderBy('id')->get()
             ->each(function (Artikel $a) use ($controle) {
-                $a->controle = $controle->controleer(
-                    $a->huidig, $a->nieuwe_artikelgroep
-                );
+                $a->controle = $controle->controleer($a->huidig);
             });
         $onderdelen = fn (Artikel $a) => array_column(
             $a->controle['meldingen'], 'onderdeel'
@@ -140,19 +137,6 @@ class ArtikelController extends Controller
     }
 
 
-    // DENNIS – Epic 2 (US-2.3): nieuwe artikelgroep overnemen of ongedaan
-    // maken.
-    public function groep(Request $request, Artikel $artikel)
-    {
-        $artikel->nieuwe_artikelgroep = $request->boolean('ongedaan')
-            ? null
-            : ($this->controle()->groepVoorstel($artikel->huidig) ?: null);
-        $artikel->save();
-
-        return back();
-    }
-
-
     // DENNIS – Epic 2 (US-2.2): alle omschrijvingen in één keer verbeteren.
     public function verbeterAlles()
     {
@@ -168,28 +152,6 @@ class ArtikelController extends Controller
         }
 
         return back()->with('melding', "$aantal omschrijvingen verbeterd.");
-    }
-
-
-    // MAX – Epic 2 (US-2.3): alle voorgestelde artikelgroepen overnemen.
-    public function groepAlles()
-    {
-        $controle = $this->controle();
-        $aantal = 0;
-        foreach ($this->import()->artikelen()->cursor() as $artikel) {
-            $voorstel = $controle->groepVoorstel($artikel->huidig);
-            $nieuw = $voorstel !== ''
-                && $voorstel !== $artikel->nieuwe_artikelgroep;
-            if ($nieuw) {
-                $artikel->nieuwe_artikelgroep = $voorstel;
-                $artikel->save();
-                $aantal++;
-            }
-        }
-
-        return back()->with(
-            'melding', "Nieuwe artikelgroep overgenomen bij $aantal artikelen."
-        );
     }
 
 
@@ -231,44 +193,5 @@ class ArtikelController extends Controller
         return view('leveranciers-onbekend', compact(
             'codes', 'zonderCode', 'bekend'
         ));
-    }
-
-
-    // MAX – Epic 3: artikelen van onbekende leverancierscodes verwijderen;
-    // met "code" alleen die code. Artikelen zonder code of van bekende
-    // leveranciers blijven altijd staan.
-    public function verwijderOnbekendeLeveranciers(Request $request)
-    {
-        $import = $this->import();
-        $bekend = config('wasconnect.leveranciers', []);
-        $alleen = $request->filled('code')
-            ? trim((string) $request->input('code'))
-            : null;
-        if ($alleen !== null && isset($bekend[$alleen])) {
-            return back()->withErrors(['code' => "Leveranciercode $alleen is "
-                .'een bekende leverancier; die artikelen worden niet '
-                .'verwijderd.']);
-        }
-
-        $ids = [];
-        foreach ($import->artikelen()->cursor() as $artikel) {
-            $code = $artikel->veld('Leveranciercode');
-            if ($code !== '' && ! isset($bekend[$code])
-                && ($alleen === null || $code === $alleen)) {
-                $ids[] = $artikel->id;
-            }
-        }
-        DB::transaction(function () use ($ids) {
-            foreach (array_chunk($ids, 500) as $blok) {
-                Artikel::whereIn('id', $blok)->delete();
-            }
-        });
-
-        $wat = $alleen !== null
-            ? "met leveranciercode $alleen"
-            : 'van onbekende leveranciers';
-
-        return redirect()->route('artikelen.leveranciers')
-            ->with('melding', count($ids)." artikelen $wat verwijderd.");
     }
 }

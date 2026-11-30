@@ -36,15 +36,13 @@ class ExportController extends Controller
             'gewijzigd' => $artikelen->filter(
                 fn ($a) => $a->wijzigingen() !== []
             )->count(),
-            'groepen' => $artikelen
-                ->whereNotNull('nieuwe_artikelgroep')->count(),
             'open' => $open,
         ]);
     }
 
 
     // MAX – Epic 1 (US-1.2): Excel met dezelfde kolommen en volgorde als de
-    // import, plus tabbladen met de wijzigingen en nieuwe artikelgroepen.
+    // import, plus een tabblad met de wijzigingen.
     public function download(Request $request)
     {
         $import = $this->import();
@@ -53,37 +51,36 @@ class ExportController extends Controller
 
         $blad = [$kolommen];
         $log = [['Code', 'Veld', 'Oud', 'Nieuw']];
-        $groepen = [[
-            'Code', 'Omschrijving', 'Artikelgroep nu', 'Artikelgroep nieuw',
-        ]];
         foreach ($import->artikelen()->orderBy('id')->get() as $artikel) {
             $rij = $artikel->huidig;
             $wijzigingen = $artikel->wijzigingen();
             if (! $alleenGewijzigd || $wijzigingen !== []) {
-                $blad[] = array_map(fn ($k) => $rij[$k] ?? '', $kolommen);
+                $blad[] = array_map(
+                    fn ($k) => self::vinkje($rij[$k] ?? ''), $kolommen
+                );
             }
             foreach ($wijzigingen as $w) {
-                $log[] = [$artikel->code, $w['veld'], $w['oud'], $w['nieuw']];
-            }
-            if ($artikel->nieuwe_artikelgroep) {
-                $groepen[] = [
-                    $artikel->code,
-                    $rij['Omschrijving'] ?? '',
-                    $rij['Artikelgroep'] ?? '',
-                    $artikel->nieuwe_artikelgroep,
+                $log[] = [
+                    $artikel->code, $w['veld'],
+                    self::vinkje($w['oud']), self::vinkje($w['nieuw']),
                 ];
             }
         }
 
         $tabbladen = ['Artikelen' => $blad, 'Wijzigingen' => $log];
-        if (count($groepen) > 1) {
-            $tabbladen['Artikelgroepen'] = $groepen;
-        }
 
         $pad = tempnam(sys_get_temp_dir(), 'export');
         Bestand::schrijf($tabbladen, $pad);
         $naam = 'artikelen-wasconnect-'.now()->format('Y-m-d').'.xlsx';
 
         return response()->download($pad, $naam)->deleteFileAfterSend();
+    }
+
+
+    // MAX – Epic 1 (US-1.2): Exact zet een vinkje als "V" (Inkoop,
+    // Verkoop, Voorraad, ...). In de export wordt dat "ja".
+    private static function vinkje(mixed $waarde): mixed
+    {
+        return is_string($waarde) && trim($waarde) === 'V' ? 'ja' : $waarde;
     }
 }

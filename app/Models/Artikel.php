@@ -12,7 +12,7 @@ class Artikel extends Model
     protected $table = 'artikelen';
 
     protected $fillable = [
-        'import_id', 'code', 'origineel', 'huidig', 'nieuwe_artikelgroep',
+        'import_id', 'code', 'origineel', 'huidig',
     ];
 
     protected $casts = ['origineel' => 'array', 'huidig' => 'array'];
@@ -61,10 +61,9 @@ class Artikel extends Model
     }
 
 
-    // MAX – Epic 1: gewijzigd veld of nieuwe artikelgroep.
+    // MAX – Epic 1: is er minstens één veld gewijzigd?
     public function isGewijzigd(): bool
     {
-        return $this->nieuwe_artikelgroep !== null
-            || $this->wijzigingen() !== [];
+        return $this->wijzigingen() !== [];
     }
 }

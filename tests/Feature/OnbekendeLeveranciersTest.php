@@ -1,6 +1,6 @@
 <?php
 
-// MAX – Epic 3: artikelen van onbekende leverancierscodes verwijderen.
+// MAX – Epic 3: overzicht van onbekende leverancierscodes.
 
 namespace Tests\Feature;
 
@@ -43,57 +43,25 @@ class OnbekendeLeveranciersTest extends TestCase
     }
 
 
-    // MAX – Epic 3: codes van de artikelen die nog over zijn.
-    private function codes(): array
+    // MAX – Epic 3: de pagina toont alleen de onbekende codes, zonder
+    // verwijderknop.
+    public function test_pagina_toont_onbekende_codes(): void
     {
-        return Artikel::orderBy('code')->pluck('code')->all();
-    }
-
-
-    // MAX – Epic 3: de pagina toont beide verwijderknoppen.
-    public function test_pagina_toont_knoppen(): void
-    {
-        $alles = 'Alle 5 artikelen van onbekende leveranciers verwijderen';
-        $een = 'De 3 artikelen met leveranciercode 2136 verwijderen?';
-
         $this->get('/artikelen/onbekende-leveranciers')
             ->assertOk()
-            ->assertSee($alles)
-            ->assertSee($een);
+            ->assertSee('2136')
+            ->assertSee('777')
+            ->assertDontSee('>436<', false)
+            ->assertDontSee('Verwijderen');
     }
 
 
-    // MAX – Epic 3: één code verwijderen.
-    public function test_een_code_verwijderen(): void
-    {
-        $this->delete('/artikelen/onbekende-leveranciers', ['code' => '2136'])
-            ->assertRedirect('/artikelen/onbekende-leveranciers')
-            ->assertSessionHas(
-                'melding', '3 artikelen met leveranciercode 2136 verwijderd.'
-            );
-
-        $this->assertSame(['A1', 'A2', 'C1', 'C2', 'D1'], $this->codes());
-    }
-
-
-    // MAX – Epic 3: alles verwijderen laat bekende en lege codes staan.
-    public function test_alles_verwijderen_laat_bekende_en_lege_staan(): void
+    // MAX – Epic 3: verwijderen kan niet meer; alles blijft staan.
+    public function test_verwijderen_bestaat_niet_meer(): void
     {
         $this->delete('/artikelen/onbekende-leveranciers')
-            ->assertSessionHas(
-                'melding', '5 artikelen van onbekende leveranciers verwijderd.'
-            );
+            ->assertStatus(405);
 
-        $this->assertSame(['A1', 'A2', 'D1'], $this->codes());
-    }
-
-
-    // MAX – Epic 3: een bekende leverancier wordt nooit verwijderd.
-    public function test_bekende_leverancier_wordt_niet_verwijderd(): void
-    {
-        $this->delete('/artikelen/onbekende-leveranciers', ['code' => '436'])
-            ->assertSessionHasErrors('code');
-
-        $this->assertCount(8, $this->codes());
+        $this->assertSame(8, Artikel::count());
     }
 }

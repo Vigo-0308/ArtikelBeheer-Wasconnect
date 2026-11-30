@@ -24,7 +24,7 @@ class PrijslijstController extends Controller
 
     // Ophogen als de profielen in config/wasconnect.php veranderen;
     // ingelezen lijsten krijgen dan opnieuw hun profiel.
-    private const PROFIELVERSIE = 3;
+    private const PROFIELVERSIE = 5;
 
     // Exact-velden waarop gekoppeld kan worden.
     public const VELDEN = [
@@ -227,6 +227,8 @@ class PrijslijstController extends Controller
                 'veld' => $invoer('veld', self::VELDEN, 'Code'),
                 'maat' => $kolom('maat'),
                 'kleur' => $kolom('kleur'),
+                'kleurnr' => $kolom('kleurnr'),
+                'product' => $kolom('product'),
                 'voorvoegsel' => (string) $request->input('voorvoegsel', ''),
                 'eerste_tekens' => max(
                     0, (int) $request->input('eerste_tekens', 0)
@@ -410,7 +412,8 @@ class PrijslijstController extends Controller
             $heeft('Nettoprijs', 'Kleur', 'Artikel') => 'tricorp',
             $heeft('OwnArticleNumber') => 'blaklader',
             $heeft('Modelnummer', 'Kleur omschrijving') => 'havep',
-            $heeft('HAEN A (50%)') => 'ballyclare',
+            $heeft('HAEN A (50%)'),
+            $heeft('Product code', 'Colour code', 'RRP') => 'ballyclare',
             $heeft('Artnr', 'EANnummer') => 'mts',
             default => 'vrij',
         };
@@ -424,17 +427,20 @@ class PrijslijstController extends Controller
         $plat = [PrijslijstKoppeling::class, 'plat'];
 
         // Kolom met precies dezelfde naam, of een kolom die ermee begint
-        // ("Nettoprijs \n2026" voor "Nettoprijs").
-        $zoek = function (?string $kolom) use ($kolommen, $plat) {
-            if ($kolom === null || $kolom === '') {
-                return '';
-            }
-            if (in_array($kolom, $kolommen, true)) {
-                return $kolom;
-            }
-            foreach ($kolommen as $k) {
-                if (str_starts_with($plat($k), $plat($kolom))) {
-                    return $k;
+        // ("Nettoprijs \n2026" voor "Nettoprijs"). Bij een lijstje namen
+        // (Haen of Engels) telt de eerste die gevonden wordt.
+        $zoek = function (array|string|null $namen) use ($kolommen, $plat) {
+            foreach ((array) $namen as $kolom) {
+                if ($kolom === null || $kolom === '') {
+                    continue;
+                }
+                if (in_array($kolom, $kolommen, true)) {
+                    return $kolom;
+                }
+                foreach ($kolommen as $k) {
+                    if (str_starts_with($plat($k), $plat($kolom))) {
+                        return $k;
+                    }
                 }
             }
 
@@ -452,6 +458,8 @@ class PrijslijstController extends Controller
             'veld' => $p['veld'],
             'maat' => $zoek($p['maat'] ?? ''),
             'kleur' => $zoek($p['kleur'] ?? ''),
+            'kleurnr' => $zoek($p['kleurnr'] ?? ''),
+            'product' => $zoek($p['product'] ?? ''),
             'voorvoegsel' => $p['voorvoegsel'],
             'eerste_tekens' => $p['eerste_tekens'],
             'inkoop' => $zoek($p['inkoop']),

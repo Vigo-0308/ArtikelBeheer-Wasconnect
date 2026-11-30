@@ -5,11 +5,6 @@
 @section('inhoud')
 @php
     $totaal = array_sum($codes);
-    $uit = $bekend === [];
-    $knop = "Alle $totaal artikelen van onbekende leveranciers verwijderen";
-    $vraag = "Alle $totaal artikelen van ".count($codes).' onbekende '
-        .'leverancierscodes verwijderen? Dit kan alleen ongedaan worden '
-        .'door opnieuw te importeren.';
 @endphp
 
 
@@ -30,7 +25,7 @@
 </div>
 
 
-{{-- MAX – Epic 3: cijfers en alles verwijderen --}}
+{{-- MAX – Epic 3: cijfers --}}
 <div class="panel">
     <div class="stats">
         <div class="stat">
@@ -44,14 +39,6 @@
             <b>{{ $zonderCode }}</b><span>zonder leveranciercode</span>
         </div>
     </div>
-    @if ($codes)
-        <form class="row" method="post"
-            action="{{ route('artikelen.leveranciers.verwijderen') }}"
-            onsubmit="return confirm(@js($vraag))">
-            @csrf @method('DELETE')
-            <button type="submit" @disabled($uit)>{{ $knop }}</button>
-        </form>
-    @endif
 </div>
 
 
@@ -61,16 +48,6 @@
         <p>Alle leverancierscodes in het bestand zijn bekend.</p>
     </div>
 @else
-    @if ($uit)
-        <div class="panel">
-            <p>
-                Let op: er staan nog geen leverancierscodes in
-                <span class="mono">.env</span>, dus elke code telt nu als
-                onbekend. Verwijderen staat daarom uit.
-            </p>
-        </div>
-    @endif
-
     <div class="tablebox">
         <table>
             <thead>
@@ -83,24 +60,11 @@
             @foreach ($codes as $code => $aantal)
                 @php
                     $link = route('artikelen.index', ['leverancier' => $code]);
-                    $vraag = "De $aantal artikelen met leveranciercode $code "
-                        .'verwijderen?';
                 @endphp
                 <tr>
                     <td class="mono">{{ $code }}</td>
                     <td class="num">{{ $aantal }}</td>
-                    <td>
-                        <a href="{{ $link }}">Bekijk artikelen</a>
-                        <form class="inline" method="post" action="{{
-                            route('artikelen.leveranciers.verwijderen') }}"
-                            onsubmit="return confirm(@js($vraag))">
-                            @csrf @method('DELETE')
-                            <input type="hidden" name="code"
-                                value="{{ $code }}">
-                            <button class="small" type="submit"
-                                @disabled($uit)>Verwijderen</button>
-                        </form>
-                    </td>
+                    <td><a href="{{ $link }}">Bekijk artikelen</a></td>
                 </tr>
             @endforeach
             </tbody>

@@ -127,7 +127,15 @@
         ];
         $leveranciers = config('wasconnect.leveranciers', []);
         $velden = \App\Http\Controllers\PrijslijstController::VELDEN;
-        $modelKolommen = ['maat' => 'Maat uit', 'kleur' => 'Kleur uit'];
+        // Extra kolommen per methode; de rest gaat verborgen mee.
+        $extraKolommen = match ($methode) {
+            'model' => ['maat' => 'Maat uit', 'kleur' => 'Kleur uit'],
+            'begin' => [
+                'kleur' => 'Kleur uit', 'kleurnr' => 'Kleurnummer uit',
+                'product' => 'Productnaam uit',
+            ],
+            default => [],
+        };
         $prijsKolommen = [
             'inkoop' => 'Inkoopprijs uit', 'advies' => 'Adviesprijs uit',
         ];
@@ -187,9 +195,9 @@
                     @endforeach
                 </select>
             </label>
-            @if ($methode === 'model')
-                @foreach ($modelKolommen as $veldnaam => $label)
-                    <label class="f">{{ $label }}
+            @foreach (['maat', 'kleur', 'kleurnr', 'product'] as $veldnaam)
+                @if (isset($extraKolommen[$veldnaam]))
+                    <label class="f">{{ $extraKolommen[$veldnaam] }}
                         <select name="{{ $veldnaam }}">
                             <option value="">Kies kolom</option>
                             @foreach ($lijst['kolommen'] as $kolom)
@@ -199,13 +207,11 @@
                             @endforeach
                         </select>
                     </label>
-                @endforeach
-            @else
-                <input type="hidden" name="maat"
-                    value="{{ $inst['maat'] ?? '' }}">
-                <input type="hidden" name="kleur"
-                    value="{{ $inst['kleur'] ?? '' }}">
-            @endif
+                @else
+                    <input type="hidden" name="{{ $veldnaam }}"
+                        value="{{ $inst[$veldnaam] ?? '' }}">
+                @endif
+            @endforeach
             @if ($methode === 'gelijk')
                 <label class="f">Voorvoegsel
                     <input type="text" name="voorvoegsel" class="smal"

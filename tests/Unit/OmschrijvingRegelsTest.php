@@ -29,20 +29,25 @@ class OmschrijvingRegelsTest extends TestCase
         return [
             'hoofdletters' => ['MIDA FLOW', 'Mida flow'],
             'merk met apostrof' => [
-                "GREEN'R Handwash Almond", "Green'r handwash almond",
+                "GREEN'R Handwash Almond",
+                "Green'r handwash almond",
             ],
             'kleur niet aankondigen' => [
-                'regenjas kleur navy', 'Regenjas navy',
+                'regenjas kleur navy',
+                'Regenjas navy',
             ],
             'laags uitschrijven' => [
-                'Toiletpapier 2-LGS', 'Toiletpapier 2 laags',
+                'Toiletpapier 2-LGS',
+                'Toiletpapier 2 laags',
             ],
             'liter uitschrijven' => ['Handzeep 5L', 'Handzeep 5 liter'],
             'cellulose voluit' => [
-                'Toiletpapier CEL 40 rol', 'Toiletpapier cellulose 40 rol',
+                'Toiletpapier CEL 40 rol',
+                'Toiletpapier cellulose 40 rol',
             ],
             'dubbele spaties' => [
-                'Allesreiniger   citroen', 'Allesreiniger citroen',
+                'Allesreiniger   citroen',
+                'Allesreiniger citroen',
             ],
             'twee kleuren met een schuine streep' => [
                 'Tricorp T-Shirt BlackLime maat l',

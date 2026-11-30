@@ -45,14 +45,6 @@
             <div class="stat"><b>{{ $aantal }}</b><span>{{ $veld }}</span></div>
         @endforeach
     </div>
-    @if ($groepen)
-        <p>
-            <span class="chip info">Artikelgroep</span>
-            {{ $groepen }} nieuwe artikelgroepen staan op een apart tabblad.
-            Die kunnen niet geïmporteerd worden en moeten in Exact met de
-            hand worden aangepast.
-        </p>
-    @endif
     <form class="row" method="get" action="{{ route('export.download') }}">
         <label class="row" for="alleen_gewijzigd">
             <input type="checkbox" id="alleen_gewijzigd"
