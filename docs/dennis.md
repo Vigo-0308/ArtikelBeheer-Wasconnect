@@ -23,7 +23,7 @@ medewerker beslist zelf of hij het voorstel neemt.
 
 ## 1. De spelregels staan in de config
 
-[`config/wasconnect.php:50-58`](../config/wasconnect.php#L50-L58)
+[`config/wasconnect.php:51-59`](../config/wasconnect.php#L51-L59)
 
 ```php
 // DENNIS – Epic 2 (US-2.1, US-2.3): omschrijving en artikelgroep
@@ -38,7 +38,7 @@ medewerker beslist zelf of hij het voorstel neemt.
 
 En de **trefwoorden** waarmee we een artikelgroep raden:
 
-[`config/wasconnect.php:62-66`](../config/wasconnect.php#L62-L66)
+[`config/wasconnect.php:63-67`](../config/wasconnect.php#L63-L67)
 
 ```php
 'groep_trefwoorden' => [
@@ -377,7 +377,7 @@ spelregel kapot gemaakt.
 
 | Wat                          | Waar                                                |
 |------------------------------|-----------------------------------------------------|
-| Spelregels                   | `config/wasconnect.php:50`                          |
+| Spelregels                   | `config/wasconnect.php:51`                          |
 | Voorstel omschrijving        | `app/Services/OmschrijvingRegels.php:21`            |
 | Controle-machine             | `app/Services/ArtikelControle.php:30`               |
 | Artikelgroep raden           | `app/Services/ArtikelControle.php:101`              |

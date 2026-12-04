@@ -11,7 +11,9 @@ namespace App\Http\Controllers;
 use App\Models\Artikel;
 use App\Models\Import;
 use App\Services\Bestand;
+use App\Services\LeverancierVergelijking;
 use App\Services\PrijslijstKoppeling;
+use App\Services\TricorpMatching;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +26,7 @@ class PrijslijstController extends Controller
 
     // Ophogen als de profielen in config/wasconnect.php veranderen;
     // ingelezen lijsten krijgen dan opnieuw hun profiel.
-    private const PROFIELVERSIE = 5;
+    private const PROFIELVERSIE = 7;
 
     // Exact-velden waarop gekoppeld kan worden.
     public const VELDEN = [
@@ -219,7 +221,9 @@ class PrijslijstController extends Controller
         } else {
             $lev = (string) $request->input('leverancier');
             $bekend = config('wasconnect.leveranciers', []);
-            $methodes = ['gelijk', 'begin', 'model', 'kopje'];
+            $methodes = [
+                'gelijk', 'begin', 'model', 'kopje', 'variant', 'modelcode',
+            ];
             $lijst['instelling'] = [
                 'methode' => $invoer('methode', $methodes, 'gelijk'),
                 'leverancier' => array_key_exists($lev, $bekend) ? $lev : '',
@@ -319,6 +323,75 @@ class PrijslijstController extends Controller
     }
 
 
+    // MAX – Epic 3: Excel-rapport van de Tricorp-koppeling: per artikel de
+    // matchstatus, plus tabbladen voor controle, niet gevonden, ongebruikte
+    // lijstregels, vertaaltabellen en de samenvatting.
+    public function matchrapport(Request $request)
+    {
+        $import = $this->import();
+        $lijst = $this->lijsten()[(string) $request->query('lijst')] ?? null;
+        if (! $lijst) {
+            return redirect()->route('prijslijst.index');
+        }
+        @set_time_limit(0);
+
+        $inst = $lijst['instelling'];
+        $matching = new TricorpMatching(null, [
+            'sleutel' => $inst['sleutel'], 'kleur' => $inst['kleur'] ?? '',
+            'maat' => $inst['maat'] ?? '', 'product' => $inst['product'] ?? '',
+            'inkoop' => $inst['inkoop'], 'advies' => $inst['advies'],
+        ]);
+        $uitkomst = $matching->koppel(
+            $this->opgeslagen($lijst),
+            $this->artikelen($import),
+            $inst['leverancier'] !== '' ? $inst['leverancier'] : null
+        );
+
+        $pad = tempnam(sys_get_temp_dir(), 'match');
+        Bestand::schrijf(
+            $matching->tabbladen($uitkomst, $import->kolommen), $pad
+        );
+        $naam = 'matchrapport-tricorp-'.now()->format('Y-m-d').'.xlsx';
+
+        return response()->download($pad, $naam)->deleteFileAfterSend();
+    }
+
+
+    // MAX – Epic 3: Excel voor Exact: de artikelen van deze leverancier met
+    // Wijziging (GEEN/BIJGEWERKT/NIEUW/NAVRAGEN), Toelichting, open vragen
+    // en een samenvatting. Koppelen gaat op nummer (zie
+    // LeverancierVergelijking).
+    public function vergelijking(Request $request)
+    {
+        $import = $this->import();
+        $lijst = $this->lijsten()[(string) $request->query('lijst')] ?? null;
+        if (! $lijst || $lijst['instelling']['leverancier'] === '') {
+            return redirect()->route('prijslijst.index')
+                ->with('melding', 'Deze lijst heeft geen leverancierscode.');
+        }
+        @set_time_limit(0);
+
+        $inst = $lijst['instelling'];
+        $vergelijking = new LeverancierVergelijking([
+            'sleutel' => $inst['sleutel'], 'inkoop' => $inst['inkoop'],
+        ]);
+        $uitkomst = $vergelijking->vergelijk(
+            $this->opgeslagen($lijst),
+            $this->artikelen($import),
+            $inst['leverancier']
+        );
+
+        $pad = tempnam(sys_get_temp_dir(), 'verg');
+        Bestand::schrijf(
+            $vergelijking->tabbladen($uitkomst, $import->kolommen), $pad
+        );
+        $naam = 'vergelijking-'.Str::slug($lijst['profiel']).'-'
+            .now()->format('Y-m-d').'.xlsx';
+
+        return response()->download($pad, $naam)->deleteFileAfterSend();
+    }
+
+
     // MAX – Epic 3: prijslijsten uit de sessie waarvan het bestand bestaat.
     private function lijsten(): array
     {
@@ -334,23 +407,35 @@ class PrijslijstController extends Controller
     private function regels(array $lijst, Import $import): \Generator
     {
         @set_time_limit(0);
-        $this->artikelen ??= $import->artikelen()->get()
-            ->mapWithKeys(fn (Artikel $a) => [$a->id => $a->huidig])
-            ->all();
-
-        $prijsregels = (function () use ($lijst) {
-            $h = fopen(Storage::path($lijst['pad']), 'rb');
-            while (($r = fgets($h)) !== false) {
-                if (trim($r) !== '') {
-                    yield json_decode($r, true);
-                }
-            }
-            fclose($h);
-        })();
 
         yield from (new PrijslijstKoppeling())->regels(
-            $prijsregels, $this->artikelen, $lijst['instelling']
+            $this->opgeslagen($lijst),
+            $this->artikelen($import),
+            $lijst['instelling']
         );
+    }
+
+
+    // MAX – Epic 3: artikelen van de import [id => huidige rij], één keer
+    // geladen.
+    private function artikelen(Import $import): array
+    {
+        return $this->artikelen ??= $import->artikelen()->get()
+            ->mapWithKeys(fn (Artikel $a) => [$a->id => $a->huidig])
+            ->all();
+    }
+
+
+    // MAX – Epic 3: de opgeslagen regels van een lijst, één voor één.
+    private function opgeslagen(array $lijst): \Generator
+    {
+        $h = fopen(Storage::path($lijst['pad']), 'rb');
+        while (($r = fgets($h)) !== false) {
+            if (trim($r) !== '') {
+                yield json_decode($r, true);
+            }
+        }
+        fclose($h);
     }
 
 
@@ -412,6 +497,7 @@ class PrijslijstController extends Controller
             $heeft('Nettoprijs', 'Kleur', 'Artikel') => 'tricorp',
             $heeft('OwnArticleNumber') => 'blaklader',
             $heeft('Modelnummer', 'Kleur omschrijving') => 'havep',
+            $heeft('Maten', 'Prijs excl. BTW') => 'bestex',
             $heeft('HAEN A (50%)'),
             $heeft('Product code', 'Colour code', 'RRP') => 'ballyclare',
             $heeft('Artnr', 'EANnummer') => 'mts',

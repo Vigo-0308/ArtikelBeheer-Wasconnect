@@ -10,6 +10,9 @@
 //  - begin:  cijfers van het Exact-veld (tot de eerste . of /) zijn het
 //            begin van de cijfers in de lijst. Blåkläder:
 //            BKL-175018329900b ↔ 175018329900D96; Ballyclare: 12708/230.
+//            Staat de maat achter een punt (BL-475325169998.L), dan moet de
+//            hele code gelijk zijn: zonder BL-/BLK-, streepjes en punt is
+//            dat 475325169998L.
 //            Met een kleurkolom (Ballyclare/Haen: één artikelnr in veel
 //            kleuren) kiest elk artikel de best passende regel: model uit
 //            het Exact-veld of de Code, plus kleur(nummer) en productnaam.
@@ -18,6 +21,14 @@
 //  - kopje:  geen artikelcode per regel; de modelcode staat in een
 //            tussenkopje ("… - OVK2KL"). Bestex: 1116-OVK2KLz.46 ↔ kopje
 //            OVK2KL, regel "Overall zwart/grijs".
+//  - variant: Tricorp volgens de matchregels van TricorpMatching (model +
+//            kleur + maat, met status). Alleen zekere matches koppelen.
+//  - modelcode: Havep. Lijstcode = model + kwaliteit + kleurcode + maat
+//            (40145395106-2XL). Elk artikel zoekt de regel met hetzelfde
+//            model en dezelfde maat; kleurcode "(C106)" of kleurnaam
+//            beslist. Twijfel = niet koppelen.
+// Bij "gelijk" met Artikelcode leverancier telt als reserve de code
+// zonder voorvoegsel: 34-120214 en AZ-456120 vinden 120214 en 456120.
 // Elk artikel wordt hooguit één keer gekoppeld (aan de eerste passende
 // regel).
 
@@ -70,6 +81,20 @@ class PrijslijstKoppeling
         }
         if ($methode === 'kopje') {
             yield from $this->regelsMetKopjes(
+                $prijsregels, $artikelen, $instelling
+            );
+
+            return;
+        }
+        if ($methode === 'variant') {
+            yield from $this->regelsVariant(
+                $prijsregels, $artikelen, $instelling
+            );
+
+            return;
+        }
+        if ($methode === 'modelcode') {
+            yield from $this->regelsModelcode(
                 $prijsregels, $artikelen, $instelling
             );
 
@@ -144,13 +169,27 @@ class PrijslijstKoppeling
 
                 continue;
             }
-            $woorden = preg_split('/\s+/', $tekst);
+            // Eigen code achter de regel: "Foodbroek wit - FKBM6535-240-WIT".
+            $eigen = '';
+            $kaal = $tekst;
+            if (preg_match(
+                '/\s-\s*([A-Za-z]+\d[A-Za-z0-9\/-]*)\s*$/', $tekst, $m
+            )) {
+                $eigen = $m[1];
+                $kaal = substr($tekst, 0, strlen($tekst) - strlen($m[0]));
+            }
+            $kaal = trim((string) preg_replace('/\(.*?\)/', '', $kaal));
+            $woorden = preg_split('/\s+/', $kaal);
             $regels[] = [
                 'regel' => $regel,
                 'tekst' => $tekst,
-                'model' => $model,
+                'model' => $eigen !== ''
+                    ? strtolower(explode('-', $eigen)[0])
+                    : $model,
+                'eigen' => self::plat($eigen),
                 'product' => self::plat($woorden[0] ?? ''),
                 'kleur' => count($woorden) > 1 ? self::plat(end($woorden)) : '',
+                'kleurtekst' => count($woorden) > 1 ? end($woorden) : '',
             ];
         }
 
@@ -186,6 +225,314 @@ class PrijslijstKoppeling
     }
 
 
+    // MAX – Epic 3: methode "variant" (Tricorp). TricorpMatching bepaalt per
+    // artikel de status; alleen MATCH_EXACT en MATCH_NORMALIZED worden
+    // gekoppeld. De lijst gaat in zijn geheel in het geheugen.
+    private function regelsVariant(
+        iterable $prijsregels,
+        array $artikelen,
+        array $instelling,
+    ): \Generator {
+        $regels = is_array($prijsregels)
+            ? array_values($prijsregels)
+            : iterator_to_array($prijsregels, false);
+        $matching = new TricorpMatching(null, [
+            'sleutel' => $instelling['sleutel'] ?? '',
+            'kleur' => $instelling['kleur'] ?? '',
+            'maat' => $instelling['maat'] ?? '',
+            'product' => $instelling['product'] ?? '',
+            'inkoop' => $instelling['inkoop'] ?? '',
+        ]);
+        // De artikelen zijn hierboven al op leverancier gefilterd.
+        $uitkomst = $matching->koppel($regels, $artikelen, '');
+
+        $beste = [];   // regelnummer => [artikel-ids]
+        foreach ($uitkomst['resultaten'] as $id => $r) {
+            $nr = in_array($r['status'], TricorpMatching::AUTOMATISCH, true)
+                ? $matching->regelnummer($r['artikel'])
+                : null;
+            if ($nr !== null) {
+                $beste[$nr][] = $id;
+            }
+        }
+
+        foreach ($regels as $nr => $regel) {
+            $inkoop = self::prijs($regel, $instelling['inkoop']);
+            $advies = self::prijs($regel, $instelling['advies']);
+            $sleutel = trim((string) ($regel[$instelling['sleutel']] ?? ''));
+            if (! isset($beste[$nr])) {
+                yield $this->uitkomst(
+                    $sleutel, null, null, $inkoop, $advies, false
+                );
+
+                continue;
+            }
+            foreach ($beste[$nr] as $id) {
+                yield $this->uitkomst(
+                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false
+                );
+            }
+        }
+    }
+
+
+    // MAX – Epic 3: methode "modelcode" (Havep). Werkt per artikel, dus de
+    // lijst gaat in zijn geheel in het geheugen.
+    private function regelsModelcode(
+        iterable $prijsregels,
+        array $artikelen,
+        array $instelling,
+    ): \Generator {
+        $kolom = fn (array $regel, string $naam) => trim((string) (
+            $regel[$instelling[$naam] ?? ''] ?? ''
+        ));
+
+        // 1. Lijstregels per model: [nr, kleurcode, kleurnaam, maat, prijs].
+        $regels = [];
+        $perModel = [];
+        foreach ($prijsregels as $regel) {
+            $regels[] = $regel;
+            $nr = count($regels) - 1;
+            $model = self::havepModel($kolom($regel, 'sleutel'));
+            if ($model !== '') {
+                $perModel[$model][] = [
+                    $nr,
+                    ltrim(strtoupper($kolom($regel, 'kleurnr')), '0'),
+                    $kolom($regel, 'kleur'),
+                    self::maat($kolom($regel, 'maat')),
+                    self::prijs($regel, (string) $instelling['inkoop']),
+                ];
+            }
+        }
+
+        // 2. Per artikel de enige passende regel.
+        $beste = [];   // regelnummer => [artikel-ids]
+        foreach ($artikelen as $id => $rij) {
+            $nr = $this->besteModelcodeRegel(
+                $rij, $perModel, (string) $instelling['veld']
+            );
+            if ($nr !== null) {
+                $beste[$nr][] = $id;
+            }
+        }
+
+        // 3. Uitkomst in de volgorde van de lijst.
+        foreach ($regels as $nr => $regel) {
+            $inkoop = self::prijs($regel, $instelling['inkoop']);
+            $advies = self::prijs($regel, $instelling['advies']);
+            $sleutel = $kolom($regel, 'sleutel');
+            if (! isset($beste[$nr])) {
+                yield $this->uitkomst(
+                    $sleutel, null, null, $inkoop, $advies, false
+                );
+
+                continue;
+            }
+            foreach ($beste[$nr] as $id) {
+                yield $this->uitkomst(
+                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false
+                );
+            }
+        }
+    }
+
+
+    // MAX – Epic 3: model uit een Havep-lijstcode: 40145395106-2XL → 40145,
+    // 10072889AAB-2XL → 10072, 1654-139100-2XL → 1654 (na het model komen
+    // kwaliteit en kleurcode, elk 3 tekens).
+    private static function havepModel(string $code): string
+    {
+        $patroon = '/^(\d{4,5})-?[0-9A-Z]{3}[0-9A-Z]{3}-/i';
+
+        return preg_match($patroon, $code, $m) ? $m[1] : '';
+    }
+
+
+    /**
+     * MAX – Epic 3: regelnummer dat bij dit Havep-artikel hoort, of null.
+     * Code 35-40145chg.L of 35-2163470.48 (model 2163, kleurcode 470).
+     * Punten per regel met hetzelfde model en dezelfde maat: kleurcode uit
+     * de omschrijving "(C520)" of uit de code (1000), kleurafkortingen in
+     * de code (HVP-2725-DBL = marine, 500), anders de langste kleurnaam die
+     * in de omschrijving staat. Noemt de omschrijving een kleurcode, dan
+     * moet die kloppen. Gelijke stand tussen twee kleuren = niet koppelen.
+     * Zonder maat in de code (HVP-2725-DBL) telt elke maat, en kiezen we
+     * de regel met de gewone prijs: de prijs die de meeste maten hebben
+     * (grote maten zijn duurder).
+     */
+    private function besteModelcodeRegel(
+        array $rij,
+        array $perModel,
+        string $veld,
+    ): ?int {
+        $code = trim((string) ($rij[$veld] ?? ''));
+        $patroon = '/^[A-Za-z0-9]+-(\d{4,})(?:-(\d{3}))?[A-Za-z]*\.(.+)$/';
+        $zonderMaat = '/^[A-Za-z]+-(\d{4,5})(?:[-.]([A-Za-z0-9\/-]+))?$/';
+        $kleurDeel = '';
+        $kleurcodes = fn (string $model) => array_column(
+            $perModel[$model] ?? [], 1
+        );
+        // HVP-2090.550: na de punt staat een kleurcode van het model.
+        $kleurNaPunt = fn (array $m) => $m[2] === ''
+            && preg_match('/^\d{3}$/', $m[3])
+            && in_array(ltrim($m[3], '0'), $kleurcodes($m[1]), true);
+        if (preg_match($patroon, $code, $m) && self::isMaat($m[3])
+            && ! $kleurNaPunt($m)) {
+            $maat = self::maat($m[3]);
+        } elseif (preg_match($patroon, $code, $m) && $kleurNaPunt($m)) {
+            $maat = null;
+            $m[2] = $m[3];
+        } elseif (preg_match($zonderMaat, $code, $m)) {
+            // HVP-2725-DBL, HVP-20432.
+            $maat = null;
+            $kleurDeel = $m[2] ?? '';
+            $m[2] = preg_match('/^\d{3}$/', $kleurDeel) ? $kleurDeel : '';
+        } else {
+            return null;
+        }
+        $cijfers = $m[1];
+        $opties = [[$cijfers, $m[2]]];
+        if (strlen($cijfers) >= 7) {
+            // Model + kleurcode aan elkaar: 2163470.
+            $opties[] = [substr($cijfers, 0, -3), substr($cijfers, -3)];
+        }
+        $stukjes = self::stukjes($kleurDeel);
+        $oms = (string) ($rij['Omschrijving'] ?? '');
+        $omsCode = preg_match('/\(C([0-9A-Z]{3})\)/i', $oms, $c)
+            ? ltrim(strtoupper($c[1]), '0')
+            : '';
+        if ($omsCode === '' && preg_match('/\(([0-9A-Z]{3})\)/', $oms, $c)
+            && in_array(ltrim($c[1], '0'), $kleurcodes($m[1]), true)) {
+            // "(EZP)" zonder C: alleen als het model die kleurcode kent.
+            $omsCode = ltrim($c[1], '0');
+        }
+        $omsStukjes = self::stukjes($oms);
+
+        $score = [];   // regelnummer => punten
+        $kleurVan = [];
+        $prijsVan = [];
+        foreach ($opties as [$model, $kleurnr]) {
+            foreach ($perModel[$model] ?? [] as $r) {
+                [$nr, $kleur, $naam, $m2, $prijs] = $r;
+                if ($maat !== null && $m2 !== $maat) {
+                    continue;
+                }
+                $punten = max(array_map(
+                    fn ($n) => self::losseKleur($n, $oms),
+                    self::synoniemen($naam)
+                ));
+                $delen = count(explode('/', $naam));
+                if ($stukjes !== [] && count($stukjes) === $delen
+                    && self::afkortingen($naam, $stukjes) === $delen) {
+                    $punten += 500;
+                } elseif ($delen >= 2
+                    && self::afkortingen($naam, $omsStukjes) === $delen) {
+                    // Samengestelde kleur als afkortingen in de omschrijving:
+                    // "ZW/GR" = zwart/charcoal.
+                    $punten = max($punten, 300);
+                }
+                if ($kleur !== '' && in_array(
+                    $kleur, [$omsCode, ltrim((string) $kleurnr, '0')], true
+                )) {
+                    $punten += 1000;
+                } elseif ($omsCode !== '') {
+                    // Omschrijving noemt een andere kleurcode.
+                    $punten = 0;
+                }
+                if ($punten > 0) {
+                    $score[$nr] = $punten;
+                    $kleurVan[$nr] = $kleur;
+                    $prijsVan[$nr] = (string) $prijs;
+                }
+            }
+        }
+        if ($score === []) {
+            return null;
+        }
+        $max = max($score);
+        $winnaars = array_keys(array_filter($score, fn ($p) => $p === $max));
+        $kleuren = array_unique(array_map(
+            fn ($nr) => $kleurVan[$nr], $winnaars
+        ));
+        if (count($kleuren) !== 1) {
+            return null;
+        }
+        if ($maat !== null) {
+            return $winnaars[0];
+        }
+
+        // Zonder maat: de prijs van de meeste maten; gelijk = de laagste.
+        $prijzen = array_count_values(array_map(
+            fn ($nr) => $prijsVan[$nr], $winnaars
+        ));
+        uksort($prijzen, fn ($a, $b) => [$prijzen[$b], (float) $a]
+            <=> [$prijzen[$a], (float) $b]);
+        $gewoon = (string) array_key_first($prijzen);
+        foreach ($winnaars as $nr) {
+            if ($prijsVan[$nr] === $gewoon) {
+                return $nr;
+            }
+        }
+
+        return null;
+    }
+
+
+    // MAX – Epic 3: staat de kleur als los geheel in de tekst? "charcoal"
+    // telt in "charcoal (C520)", "marine" in "marineblauw", maar niet in
+    // "zand/charcoal" (dat is een andere kleur, ook als de omschrijving is
+    // afgekapt). Een korte afkorting (dbl, ma) moet een heel woord zijn,
+    // anders zit "ma" in "maat". Geeft de lengte, of 0.
+    private static function losseKleur(string $kleur, string $tekst): int
+    {
+        $netjes = fn (string $t) => (string) preg_replace(
+            ['/\s*\/\s*/', '/\s+/'], ['/', ' '],
+            mb_strtolower(Str::ascii(trim($t)))
+        );
+        $kleur = $netjes($kleur);
+        if ($kleur === '') {
+            return 0;
+        }
+        $na = strlen($kleur) < 4 ? '(?![a-z\/])' : '(?!\/)';
+        $patroon = '/(?<![a-z\/])'.preg_quote($kleur, '/').$na.'/';
+
+        return preg_match($patroon, $netjes($tekst)) ? strlen($kleur) : 0;
+    }
+
+
+    /**
+     * MAX – Epic 3: de kleur en zijn andere namen uit config
+     * wasconnect.kleur_afkortingen: "marine" → marine, navy, dbl.
+     *
+     * @return array<int, string>
+     */
+    private static function synoniemen(string $kleur): array
+    {
+        static $lijst = null;
+        $lijst ??= (array) config('wasconnect.kleur_afkortingen', []);
+        $plat = self::plat($kleur);
+        $uit = [$kleur];
+        foreach ($lijst as $sleutel => $namen) {
+            $alle = array_merge([(string) $sleutel], (array) $namen);
+            if (in_array($plat, $alle, true)) {
+                $uit = array_merge($uit, $alle);
+            }
+        }
+
+        return array_values(array_unique($uit));
+    }
+
+
+    // MAX – Epic 3: lijkt dit op een maat? L, 3XL, XXL, 52, C50, D96.
+    private static function isMaat(string $maat): bool
+    {
+        $patroon = '/^(?:\d{1,3}|[A-Z]\d{2,3}|\d?X{0,4}[SML]|XXS|XS'
+            .'|ONE-?SIZE)$/i';
+
+        return preg_match($patroon, trim($maat)) === 1;
+    }
+
+
     // MAX – Epic 3: een kopje herhaalt de kolomnamen ("Maten", "Prijs").
     private function isKopje(array $regel, string $kolom): bool
     {
@@ -201,34 +548,58 @@ class PrijslijstKoppeling
 
 
     // MAX – Epic 3: nummer van de regel die het best bij dit artikel past.
+    // Staat de code van een artikel in "Artikelcode leverancier"
+    // (BSX-1000 ↔ WBC6040-NAVY), dan telt die ook: het model is het stuk
+    // vóór het eerste streepje, de rest helpt bij de kleur. Een regel met
+    // een eigen code die precies gelijk is, wint altijd. Is het model uit
+    // de artikelcode leverancier gelijk (FKJ6535, TBC6040), dan hoeft de
+    // productnaam niet te passen ("Foodjack" ↔ "Foodjasje", "Am. Overall"
+    // ↔ "Tuinoverall"). Een samengestelde kleur mag als afkortingen
+    // ("FLGRN/ZW" = flessengroen-zwart).
     private function besteRegel(array $rij, array $regels, string $veld): ?int
     {
         $deel = strtolower((string) preg_replace(
             ['/^(?:\d+>)*[^-]*-/', '/\..*$/'], '', (string) ($rij[$veld] ?? '')
         ));
-        if (strlen($deel) < 4) {
+        $alc = trim((string) ($rij['Artikelcode leverancier'] ?? ''));
+        $alcModel = strtolower(explode('-', $alc)[0]);
+        $alcPlat = self::plat($alc);
+        if (strlen($deel) < 4 && strlen($alcModel) < 4) {
             return null;
         }
         $omschrijving = self::plat((string) ($rij['Omschrijving'] ?? ''));
+        $kleurTekst = $omschrijving.$alcPlat;
+        $stukjes = self::stukjes(
+            ($rij['Omschrijving'] ?? '').' '.$alc
+        );
         $winnaar = null;
         $score = 0;
         foreach ($regels as $nr => $r) {
-            if ($r['model'] === '' || $r['kleur'] === ''
-                || ! str_contains($omschrijving, $r['product'])) {
+            if ($r['eigen'] !== '' && $r['eigen'] === $alcPlat) {
+                return $nr;
+            }
+            $eigenModel = strlen($alcModel) >= 4 && $alcModel === $r['model'];
+            if ($r['model'] === '' || $r['kleur'] === '' || (! $eigenModel
+                && ! str_contains($omschrijving, $r['product']))) {
                 continue;
             }
             $kleurPast = array_filter(
                 self::kleurvarianten($r['kleur']),
-                fn ($variant) => str_contains($omschrijving, $variant)
+                fn ($variant) => str_contains($kleurTekst, $variant)
             );
-            if (! $kleurPast) {
+            $delen = explode('/', str_replace('-', '/', $r['kleurtekst']));
+            if (! $kleurPast && (count($delen) < 2 || self::afkortingen(
+                implode('/', $delen), $stukjes
+            ) !== count($delen))) {
                 continue;
             }
             // Code begint met het model (OVK2KLz ↔ OVK2KL) telt zwaarder dan
             // alleen dezelfde cijfers aan het eind (6535 ↔ OVPK6535).
             $past = match (true) {
-                str_starts_with($deel, $r['model']) => 2,
-                ctype_digit($deel) && str_ends_with($r['model'], $deel) => 1,
+                strlen($deel) >= 4 && str_starts_with($deel, $r['model']) => 2,
+                $alcModel === $r['model'] => 2,
+                ctype_digit($deel) && strlen($deel) >= 4
+                    && str_ends_with($r['model'], $deel) => 1,
                 default => 0,
             };
             $nieuw = $past * 1000 + strlen($r['kleur']);
@@ -409,13 +780,43 @@ class PrijslijstKoppeling
         array $instelling,
         string $methode,
     ): array {
-        $index = ['sleutels' => [], 'lengtes' => []];
+        $index = [
+            'sleutels' => [], 'lengtes' => [], 'volledig' => [],
+            'reserve' => [],
+        ];
         foreach ($artikelen as $id => $rij) {
             $waarde = trim((string) ($rij[$instelling['veld']] ?? ''));
+            if ($methode === 'gelijk' && $instelling['veld'] !== 'Code') {
+                // Reserve: zonder voorvoegsel, of de Code als het veld leeg
+                // is. 34-120214 → 120214, AZ-456120 → 456120.
+                $reserves = self::reservecodes(
+                    $waarde !== '' ? $waarde : (string) ($rij['Code'] ?? '')
+                );
+                foreach ($reserves as $reserve) {
+                    if ($reserve !== mb_strtolower($waarde)) {
+                        $index['reserve'][$reserve][] = $id;
+                    }
+                }
+            }
+            if ($methode === 'begin' && strlen(self::cijfers(
+                preg_split('/[.\/]/', $waarde)[0]
+            )) < 5) {
+                // BL-1466: te kort; Artikelcode leverancier als reserve.
+                $alc = trim((string) ($rij['Artikelcode leverancier'] ?? ''));
+                if (strlen(self::cijfers($alc)) >= 5) {
+                    $waarde = $alc;
+                }
+            }
             if ($waarde === '') {
                 continue;
             }
-            if ($methode === 'begin') {
+            $punt = strrpos($waarde, '.');
+            if ($methode === 'begin' && $punt !== false
+                && self::isMaat(substr($waarde, $punt + 1))) {
+                // Maat achter de punt: alleen de hele code telt, anders
+                // pakken alle maten dezelfde regel.
+                $index['volledig'][self::kaal($waarde)][] = $id;
+            } elseif ($methode === 'begin') {
                 $cijfers = self::cijfers(preg_split('/[.\/]/', $waarde)[0]);
                 if (strlen($cijfers) >= 5) {
                     $index['sleutels'][$cijfers][] = $id;
@@ -457,6 +858,10 @@ class PrijslijstKoppeling
             return [];
         }
         if ($methode === 'begin') {
+            $volledig = $index['volledig'][self::kaal($sleutel)] ?? [];
+            if ($volledig !== []) {
+                return $volledig;
+            }
             $cijfers = self::cijfers($sleutel);
             foreach (array_keys($index['lengtes']) as $lengte) {
                 $begin = substr($cijfers, 0, $lengte);
@@ -468,7 +873,8 @@ class PrijslijstKoppeling
             return [];
         }
         if ($methode !== 'model') {
-            return $index['sleutels'][mb_strtolower($sleutel)] ?? [];
+            return $index['sleutels'][mb_strtolower($sleutel)]
+                ?? $index['reserve'][mb_strtolower($sleutel)] ?? [];
         }
 
         if (! preg_match('/^\D*(\d{4,})/', $sleutel, $m)) {
@@ -500,6 +906,52 @@ class PrijslijstKoppeling
     private static function prijs(array $regel, string $kolom): ?float
     {
         return $kolom !== '' ? Bedrag::lees($regel[$kolom] ?? '') : null;
+    }
+
+
+    // MAX – Epic 3: code zonder voorvoegsel, streepjes en punt, met de maat
+    // gelijk geschreven: BL-475325169998.XXXL en 475325169998XXXL worden
+    // allebei 4753251699983xl.
+    private static function kaal(string $code): string
+    {
+        $plat = self::plat((string) preg_replace(
+            '/^[A-Za-z]+-/', '', trim($code)
+        ));
+
+        return (string) preg_replace_callback(
+            '/(x{2,})l$/', fn ($m) => strlen($m[1]).'xl', $plat
+        );
+    }
+
+
+    /**
+     * MAX – Epic 3: andere schrijfwijzen van een code, klein en zonder
+     * "(…)" erachter. Zonder voorvoegsel: 34-P52112 → p52112, AZ-456120 →
+     * 456120. Zonder letters ervoor of één letter erachter: H437112 →
+     * 437112, 34-441104B (bruikleen) → 441104. Met een P ervoor:
+     * Tork-420601 → p420601.
+     *
+     * @return array<int, string>
+     */
+    private static function reservecodes(string $code): array
+    {
+        $code = (string) preg_replace('/\s*\(.*\)\s*$/', '', trim($code));
+        $kaal = mb_strtolower((string) preg_replace(
+            '/^(?:\d{2}|[A-Za-z]+)-/', '', $code
+        ));
+        if ($kaal === '') {
+            return [];
+        }
+        $uit = [$kaal];
+        if (preg_match('/^[a-z]{1,2}(\d{5,})$/', $kaal, $m)
+            || preg_match('/^(\d{5,})[a-z]$/', $kaal, $m)) {
+            $uit[] = $m[1];
+        }
+        if (ctype_digit($kaal) && strlen($kaal) >= 5) {
+            $uit[] = 'p'.$kaal;
+        }
+
+        return array_values(array_unique($uit));
     }
 
 

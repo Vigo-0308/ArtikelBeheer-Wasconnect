@@ -17,7 +17,8 @@ $leveranciers = [
 
 // TIM / MAX – Epic 3: leveranciersprofielen. Hoe koppelt een prijslijst aan
 // onze artikelen, en welke kolom is welke prijs. "methode": gelijk, begin,
-// model of kopje (zie App\Services\PrijslijstKoppeling). Prijskolommen mogen
+// model, kopje of variant (zie App\Services\PrijslijstKoppeling).
+// Prijskolommen mogen
 // met de naam beginnen ("Nettoprijs \n2026").
 $profiel = fn (array $p) => $p + [
     'methode' => 'gelijk',
@@ -106,6 +107,42 @@ return [
         'midgrey' => ['gr', 'grijs'], 'red' => ['rd', 'rood'],
         'orange' => ['orj', 'oranje'], 'hivisyellow' => ['gl', 'geel'],
         'white' => ['wit'], 'bottlegreen' => ['groen'],
+        // Havep en Bestex (Nederlandse kleurnamen in de lijst).
+        'marine' => ['dbl', 'ma', 'nv', 'navy', 'marine'],
+        'korenblauw' => ['kbl', 'kb', 'korenblauw'],
+        // Havep Shift kent geen grijs: GR is daar charcoal. Heeft een model
+        // allebei, dan is het twijfel en koppelen we niet.
+        'charcoal' => ['dgr', 'chc', 'ch', 'gr', 'charcoal'],
+        'graphite' => ['gr', 'grijs'],
+        'indigoblauw' => ['ib', 'dbl', 'indigo'],
+        'fluogeel' => ['flg', 'fgl', 'gl', 'geel'],
+        'zwart' => ['zw', 'zwart'], 'wit' => ['wt', 'wit'],
+        'grijs' => ['gr', 'grijs'], 'rood' => ['rd', 'rood'],
+        'flessengroen' => ['flgrn', 'flgroen', 'fg', 'flessengroen'],
+        'fluooranje' => ['flor', 'or', 'orj'], 'khaki' => ['kh'],
+    ],
+
+
+    // MAX – Epic 3: vergelijking leverancierslijst ↔ Exact (MTS). Koppelen
+    // op nummer; deze regels bepalen alleen GEEN/BIJGEWERKT/NAVRAGEN.
+    'vergelijking' => [
+        // Kolommen met de omschrijving in de lijst (als ze bestaan).
+        'omschrijving' => ['Omschrijving', 'Omschrijving2'],
+        // Prijs wijkt meer af dan dit percentage: niet overnemen.
+        'prijsgrens' => 30,
+        // Afkortingen van de leverancier, voor nieuwe omschrijvingen.
+        'afkortingen' => [
+            '/\bCEL\b/' => 'Cellulose', '/\bRW\b/' => 'Recycled Wit',
+            '/\bRN\b/' => 'Recycled Naturel', '/\bzk\b/' => 'zonder koker',
+            '/\b([1-4])L\b/' => '$1-laags', '/\bperf\./' => 'geperforeerd',
+            '/\bverl\./' => 'verlengd',
+        ],
+        // Exact-eenheid => hoe de lijst die schrijft.
+        'eenheden' => ['ds' => ['p/ds', 'per doos'], 'pk' => ['p/pak']],
+        // Uit assortiment: niet nieuw aanmaken, wel melden.
+        'uit_assortiment' => ['*ba*', 'uit ass'],
+        // Alleen in Exact, maar niet navragen.
+        'huur' => '/^huur|bruikleen/i',
     ],
 
     // Woorden die hun hoofdletters houden.
@@ -125,9 +162,11 @@ return [
     // (okt/nov 2026). De Exact-export heeft geen kolom Barcode, dus
     // koppelen gaat via Code of Artikelcode leverancier.
     'profielen' => [
+        // Tricorp: matchregels en vertaaltabellen in config/tricorp.php.
         'tricorp' => $profiel([
-            'naam' => 'Tricorp', 'methode' => 'model',
+            'naam' => 'Tricorp', 'methode' => 'variant',
             'sleutel' => 'Artikel', 'maat' => 'Maat', 'kleur' => 'Kleur',
+            'product' => 'Artikelnaam',
             'inkoop' => 'Nettoprijs', 'advies' => 'Verkoopadviesprijs',
         ]),
         'lijst2' => $profiel([
@@ -141,9 +180,9 @@ return [
             'inkoop' => 'Inkoop', 'advies' => 'Advies verkoopprijs',
         ]),
         'havep' => $profiel([
-            'naam' => 'Havep', 'methode' => 'model',
+            'naam' => 'Havep', 'methode' => 'modelcode',
             'sleutel' => 'Modelnummer', 'maat' => 'Maat',
-            'kleur' => 'Kleur omschrijving',
+            'kleur' => 'Kleur omschrijving', 'kleurnr' => 'Kleurcode',
             'inkoop' => 'Nettoprijs', 'advies' => 'Brutoprijs',
         ]),
         'bestex' => $profiel([

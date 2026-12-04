@@ -149,9 +149,10 @@ class PrijslijstTest extends TestCase
             'niet_gevonden' => 11500, 'al_gekoppeld' => 1,
         ], $mts['cijfers']);
 
-        // Pagina toont 100 regels per keer.
+        // Pagina toont 100 regels per keer, en het totaal van beide lijsten.
         $this->get('/prijslijst?lijst='.$tricorp['id'].'&toon=alle')
             ->assertOk()
+            ->assertSeeInOrder(['Totaal', '72.001', '1.500', '1.000', '70.500'])
             ->assertSee('pagina 1 van 600')
             ->assertSee('Tricorp prijslijst.csv')
             ->assertSee('MTS prijslijst.xlsx');
@@ -336,6 +337,241 @@ class PrijslijstTest extends TestCase
         );
         $this->assertTrue($uit[0]['inkoop_wijkt_af']);
         $this->assertFalse($uit[3]['inkoop_wijkt_af']);
+    }
+
+
+    // MAX – Epic 3: Blåkläder met de maat achter de punt. Zonder BL-/BLK-,
+    // streepje en punt moet de hele code gelijk zijn, zodat elke maat zijn
+    // eigen regel (en prijs) krijgt.
+    public function test_blaklader_met_maat_koppelt_op_hele_code(): void
+    {
+        $artikel = fn ($code) => [
+            'Code' => $code, 'Omschrijving' => 'Werkjack',
+            'Inkoopprijs' => 50.0, 'Verkoopprijs' => 90.0,
+        ];
+        $artikelen = [
+            1 => $artikel('BL-475325169998.L'),
+            2 => $artikel('BL-475325169998.3XL'),
+            3 => $artikel('BLK-475325169998.XL'),
+            4 => $artikel('BL-475325169998.S'),
+        ];
+        $regel = fn ($nummer, $inkoop) => [
+            'OwnArticleNumber' => $nummer, 'Inkoop' => $inkoop,
+            'Adviesverkoop' => '99.00',
+        ];
+        $lijst = [
+            $regel('475325169998XL', '51,00'),
+            $regel('475325169998L', '50,00'),
+            $regel('475325169998XXXL', '55,00'),
+            // Maat M voeren we niet.
+            $regel('475325169998M', '50,00'),
+        ];
+        $uit = (new PrijslijstKoppeling())->vergelijk($lijst, $artikelen, [
+            'methode' => 'begin', 'leverancier' => '',
+            'sleutel' => 'OwnArticleNumber', 'veld' => 'Code',
+            'voorvoegsel' => '', 'eerste_tekens' => 0,
+            'inkoop' => 'Inkoop', 'advies' => 'Adviesverkoop',
+        ]);
+
+        $this->assertSame(
+            [3, 1, 2, null], array_column($uit, 'artikel_id')
+        );
+        $this->assertTrue($uit[0]['inkoop_wijkt_af']);
+        $this->assertFalse($uit[1]['inkoop_wijkt_af']);
+        $this->assertEquals(55.0, $uit[2]['inkoop_lijst']);
+    }
+
+
+    // MAX – Epic 3: Havep, sleutel = model + kwaliteit + kleurcode + maat.
+    // De kleurcode "(C520)" in de omschrijving beslist; staat er alleen een
+    // naam, dan telt "charcoal" niet in "zand/charcoal" en navy = marine.
+    // Zonder maat (HVP-2725-DBL) telt de gewone prijs. ZW/GR = zwart/
+    // charcoal (Shift kent geen grijs) en .550 is een kleurcode, geen maat.
+    public function test_havep_model_kleurcode_en_maat(): void
+    {
+        $artikel = fn ($code, $oms) => [
+            'Code' => $code, 'Omschrijving' => $oms,
+            'Inkoopprijs' => 40.0, 'Verkoopprijs' => 80.0,
+        ];
+        $artikelen = [
+            1 => $artikel(
+                '35-80229chg.48', 'Werkbroek charcoal (C520) maat 48'
+            ),
+            2 => $artikel('35-80229zch.48', 'Werkbroek zand/charcoal maat 48'),
+            3 => $artikel('35-2163470.48', 'Overall 2163 olijfgroen maat 48'),
+            4 => $artikel('HVP-2412n.46', 'Coverall kniezakken navy mt 46'),
+            // Zwart alleen bestaat niet (wel zwart/charcoal).
+            5 => $artikel('HVP-80229-ZW', 'Werkbroek zwart'),
+            // Geen maat: de regel met de gewone prijs (niet de grote maat).
+            6 => $artikel('HVP-2725-DBL', 'Overall Vlamvertragend DBL'),
+            7 => $artikel('HVP-80356-ZW-GR', 'Werkbroek Shift KP ZW/GR'),
+            8 => $artikel('HVP-2090.550', 'Overall Basic Wit'),
+        ];
+        $regel = fn ($nummer, $kleurnr, $kleur, $maat, $prijs = '40,00') => [
+            'Modelnummer' => $nummer, 'Kleurcode' => $kleurnr,
+            'Kleur omschrijving' => $kleur, 'Maat' => $maat,
+            'Nettoprijs' => $prijs, 'Brutoprijs' => '80,00',
+        ];
+        $lijst = [
+            $regel('80229042520--48', '520', 'charcoal', '48'),
+            $regel('80229042CDK--48', 'CDK', 'zwart/charcoal', '48'),
+            $regel('2163-048470--48', '470', 'olijfgroen', '48'),
+            $regel('2412-033100--46', '100', 'marine', '46'),
+            $regel('2725-048100-4XL', '100', 'marine', '4XL', '80,89'),
+            $regel('2725-048100---L', '100', 'marine', 'L', '62,22'),
+            $regel('2725-048100--XL', '100', 'marine', 'XL', '62,22'),
+            $regel('2725-048170--XL', '170', 'korenblauw', 'XL', '62,22'),
+            $regel('80356033520--44', '520', 'charcoal', '44'),
+            $regel('80356033CDK--44', 'CDK', 'zwart/charcoal', '44'),
+            $regel('2090-048550--44', '550', 'wit', '44'),
+        ];
+        $uit = (new PrijslijstKoppeling())->vergelijk($lijst, $artikelen, [
+            'methode' => 'modelcode', 'leverancier' => '',
+            'sleutel' => 'Modelnummer', 'veld' => 'Code',
+            'voorvoegsel' => '', 'eerste_tekens' => 0,
+            'maat' => 'Maat', 'kleur' => 'Kleur omschrijving',
+            'kleurnr' => 'Kleurcode',
+            'inkoop' => 'Nettoprijs', 'advies' => 'Brutoprijs',
+        ]);
+
+        $this->assertSame(
+            [1, null, 3, 4, null, 6, null, null, null, 7, 8],
+            array_column($uit, 'artikel_id')
+        );
+    }
+
+
+    // MAX – Epic 3: MTS, Artikelcode leverancier met een voorvoegsel
+    // (34-120214) koppelt ook op het nummer zonder voorvoegsel. Ook letters
+    // ervoor (H437112), één letter erachter (441104B) of een P ervoor
+    // in de lijst (Tork-420601 → P420601).
+    public function test_mts_koppelt_ook_zonder_voorvoegsel(): void
+    {
+        $artikel = fn ($code, $alc) => [
+            'Code' => $code, 'Omschrijving' => 'Jas',
+            'Artikelcode leverancier' => $alc,
+            'Inkoopprijs' => 10.0, 'Verkoopprijs' => 20.0,
+        ];
+        $artikelen = [
+            1 => $artikel('MTS-1', '120213'),
+            2 => $artikel('MTS-2', '34-120214'),
+            3 => $artikel('MTS-3', 'AZ-456120 (oud)'),
+            4 => $artikel('MTS-4', 'H437112'),
+            5 => $artikel('MTS-5', '34-441104B (bruikleen)'),
+            6 => $artikel('MTS-6', 'Tork-420601'),
+        ];
+        $regel = fn ($nummer) => [
+            'Artnr' => $nummer, 'NettoPrijs' => '10,00',
+            'BrutoPrijs' => '20,00',
+        ];
+        $lijst = [
+            $regel('120213'), $regel('120214'), $regel('456120'),
+            $regel('437112'), $regel('441104'), $regel('P420601'),
+        ];
+        $uit = (new PrijslijstKoppeling())->vergelijk($lijst, $artikelen, [
+            'methode' => 'gelijk', 'leverancier' => '', 'sleutel' => 'Artnr',
+            'veld' => 'Artikelcode leverancier', 'voorvoegsel' => '',
+            'eerste_tekens' => 0, 'inkoop' => 'NettoPrijs',
+            'advies' => 'BrutoPrijs',
+        ]);
+
+        $this->assertSame(
+            [1, 2, 3, 4, 5, 6], array_column($uit, 'artikel_id')
+        );
+    }
+
+
+    // MAX – Epic 3: Bestex, een eigen code achter de regel
+    // ("Foodbroek wit - FKBM6535-240-WIT") wint als de Artikelcode
+    // leverancier precies gelijk is; anders telt het model uit die code.
+    public function test_bestex_koppelt_op_artikelcode_leverancier(): void
+    {
+        $kop = 'Food kleding 65% polyester / 35% katoen, 260 g/m2';
+        $artikel = fn ($code, $oms, $alc) => [
+            'Code' => $code, 'Omschrijving' => $oms,
+            'Artikelcode leverancier' => $alc,
+            'Inkoopprijs' => 10.0, 'Verkoopprijs' => 20.0,
+        ];
+        $artikelen = [
+            1 => $artikel('BSX-1003', 'Foodbroek PK Wit', 'FKB6535-WIT'),
+            2 => $artikel(
+                'BSX-1004', 'Foodbroek PK Wit + Manchet', 'FKBM6535-240-WIT'
+            ),
+        ];
+        $regel = fn ($tekst) => [
+            $kop => $tekst, 'Maten' => '44 - 66', 'Prijs excl. BTW' => 10,
+        ];
+        $lijst = [
+            $regel('Foodbroek wit - FKB6535'),
+            $regel('Foodbroek korenblauw - FKB6535'),
+            $regel('Foodbroek wit - FKBM6535-240-WIT'),
+        ];
+        $uit = (new PrijslijstKoppeling())->vergelijk($lijst, $artikelen, [
+            'methode' => 'kopje', 'leverancier' => '', 'sleutel' => $kop,
+            'veld' => 'Code', 'voorvoegsel' => '', 'eerste_tekens' => 0,
+            'inkoop' => 'Prijs excl. BTW', 'advies' => '',
+        ]);
+
+        $this->assertSame([1, null, 2], array_column($uit, 'artikel_id'));
+    }
+
+
+    // MAX – Epic 3: Tricorp koppelt met de matchregels (methode variant) en
+    // het matchrapport is een Excel met alle tabbladen.
+    public function test_tricorp_matchrapport_downloaden(): void
+    {
+        $this->post('/prijslijst', ['bestanden' => [$this->tricorpCsv(10)]]);
+        $lijst = array_values(session('prijslijsten'))[0];
+        $this->assertSame('variant', $lijst['instelling']['methode']);
+        $this->assertSame(1000, $lijst['cijfers']['gekoppeld']);
+
+        $this->get('/prijslijst?lijst='.$lijst['id'])
+            ->assertSee('Matchrapport (Excel)');
+        $antwoord = $this->get(
+            '/prijslijst/matchrapport?lijst='.$lijst['id']
+        );
+        $antwoord->assertOk()->assertDownload(
+            'matchrapport-tricorp-'.now()->format('Y-m-d').'.xlsx'
+        );
+
+        $zip = new \ZipArchive();
+        $zip->open($antwoord->baseResponse->getFile()->getPathname());
+        $werkmap = (string) $zip->getFromName('xl/workbook.xml');
+        $zip->close();
+        foreach (['Resultaat', 'Handmatige controle', 'Samenvatting'] as $b) {
+            $this->assertStringContainsString("name=\"$b\"", $werkmap);
+        }
+    }
+
+
+    // MAX – Epic 3: MTS-lijst: de knop "Vergelijking met Exact" geeft een
+    // Excel met de MTS-artikelen, Wijziging en Toelichting.
+    public function test_mts_vergelijking_downloaden(): void
+    {
+        $this->post('/prijslijst', ['bestanden' => [$this->mtsXlsx(10)]]);
+        $lijst = array_values(session('prijslijsten'))[0];
+        $this->assertSame('132', $lijst['instelling']['leverancier']);
+
+        $this->get('/prijslijst?lijst='.$lijst['id'])
+            ->assertSee('Vergelijking met Exact (Excel)');
+        $antwoord = $this->get(
+            '/prijslijst/vergelijking?lijst='.$lijst['id']
+        );
+        $antwoord->assertOk()->assertDownload(
+            'vergelijking-mts-'.now()->format('Y-m-d').'.xlsx'
+        );
+
+        $zip = new \ZipArchive();
+        $zip->open($antwoord->baseResponse->getFile()->getPathname());
+        $werkmap = (string) $zip->getFromName('xl/workbook.xml');
+        $blad = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        foreach (['Exact', 'Open vragen', 'Samenvatting'] as $naam) {
+            $this->assertStringContainsString("name=\"$naam\"", $werkmap);
+        }
+        $this->assertStringContainsString('Wijziging', $blad);
+        $this->assertStringContainsString('GEEN', $blad);
+        $this->assertStringContainsString('NAVRAGEN', $blad);
     }
 
 

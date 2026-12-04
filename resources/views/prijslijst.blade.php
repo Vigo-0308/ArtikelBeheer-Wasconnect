@@ -97,6 +97,23 @@
                 </tr>
             @endforeach
             </tbody>
+            {{-- MAX – Epic 3: totaal van alle lijsten samen --}}
+            @if (count($lijsten) > 1)
+                <tfoot>
+                    <tr>
+                        <th colspan="2">Totaal</th>
+                        @foreach ($tellingen as $cijfer)
+                            <th class="num">
+                                {{ $getal(array_sum(array_map(
+                                    fn ($l) => $l['cijfers'][$cijfer],
+                                    $lijsten
+                                ))) }}
+                            </th>
+                        @endforeach
+                        <th></th>
+                    </tr>
+                </tfoot>
+            @endif
         </table>
     </div>
     @if (count($lijsten) > 1)
@@ -120,6 +137,8 @@
             'begin' => 'Cijfers Exact = begin lijstcode',
             'model' => 'Model + maat + kleur',
             'kopje' => 'Model uit kopje + kleur',
+            'variant' => 'Tricorp: model + kleur + maat (met status)',
+            'modelcode' => 'Havep: model + kleurcode + maat',
         ];
         $filters = [
             'verschillen' => 'Prijsverschillen', 'gelijk' => 'Gelijk',
@@ -130,6 +149,14 @@
         // Extra kolommen per methode; de rest gaat verborgen mee.
         $extraKolommen = match ($methode) {
             'model' => ['maat' => 'Maat uit', 'kleur' => 'Kleur uit'],
+            'variant' => [
+                'maat' => 'Maat uit', 'kleur' => 'Kleur uit',
+                'product' => 'Artikelnaam uit',
+            ],
+            'modelcode' => [
+                'maat' => 'Maat uit', 'kleur' => 'Kleur uit',
+                'kleurnr' => 'Kleurcode uit',
+            ],
             'begin' => [
                 'kleur' => 'Kleur uit', 'kleurnr' => 'Kleurnummer uit',
                 'product' => 'Productnaam uit',
@@ -282,6 +309,32 @@
                 @endif
             @endforeach
         </div>
+
+        {{-- MAX – Epic 3: Excel-rapport met matchstatus per artikel --}}
+        @if ($methode === 'variant')
+            <p class="muted">
+                Alleen zekere koppelingen (MATCH_EXACT en MATCH_NORMALIZED)
+                staan hieronder. Twijfelgevallen staan in het matchrapport.
+            </p>
+            <div class="row">
+                <a class="btn" href="{{ route('prijslijst.matchrapport',
+                    ['lijst' => $lijst['id']]) }}">Matchrapport (Excel)</a>
+            </div>
+        @endif
+
+        {{-- MAX – Epic 3: vergelijking met Exact (op nummer) als Excel --}}
+        @if ($methode === 'gelijk' && ($inst['leverancier'] ?? '') !== '')
+            <p class="muted">
+                Download alle artikelen van deze leverancier met per artikel
+                een Wijziging (GEEN, BIJGEWERKT, NIEUW of NAVRAGEN), de
+                toelichting en de open vragen voor de leverancier.
+            </p>
+            <div class="row">
+                <a class="btn" href="{{ route('prijslijst.vergelijking',
+                    ['lijst' => $lijst['id']]) }}"
+                >Vergelijking met Exact (Excel)</a>
+            </div>
+        @endif
     </div>
 
 

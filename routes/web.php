@@ -51,3 +51,13 @@ Route::prefix('prijslijst')->name('prijslijst.')->group(function () {
     Route::post('/overnemen', [Prijslijst::class, 'overnemen'])
         ->name('overnemen');
 });
+
+
+// MAX – Epic 3: Excel-rapport van de Tricorp-koppeling
+Route::get('/prijslijst/matchrapport', [Prijslijst::class, 'matchrapport'])
+    ->name('prijslijst.matchrapport');
+
+
+// MAX – Epic 3: vergelijking leverancierslijst ↔ Exact (MTS) als Excel
+Route::get('/prijslijst/vergelijking', [Prijslijst::class, 'vergelijking'])
+    ->name('prijslijst.vergelijking');

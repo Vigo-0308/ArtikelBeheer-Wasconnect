@@ -25,7 +25,7 @@ alles goed kan zetten.
 De regel staat niet in de code, maar in de config. Zo kan de klant hem
 later zelf veranderen zonder dat er iets geprogrammeerd hoeft te worden.
 
-[`config/wasconnect.php:179-180`](../config/wasconnect.php#L179-L180)
+[`config/wasconnect.php:218-219`](../config/wasconnect.php#L218-L219)
 
 ```php
 // VIGO – Epic 4 (US-4.3): btw-code verkoop moet altijd VH zijn
@@ -235,7 +235,7 @@ if ($invoer === 'btw_verkoop') {
 
 | Wat                          | Waar                                           |
 |------------------------------|------------------------------------------------|
-| Spelregel "VH"               | `config/wasconnect.php:179`                    |
+| Spelregel "VH"               | `config/wasconnect.php:218`                    |
 | Controle btw-code            | `app/Services/ArtikelControle.php:55`          |
 | Knop "overal VH"             | `resources/views/artikelen.blade.php:45`       |
 | Route                        | `routes/web.php:39`                            |

@@ -46,7 +46,7 @@ $leveranciers = [
 Daarna draaien we het lijstje om, zodat we met een code de naam kunnen
 opzoeken:
 
-[`config/wasconnect.php:116-121`](../config/wasconnect.php#L116-L121)
+[`config/wasconnect.php:153-158`](../config/wasconnect.php#L153-L158)
 
 ```php
 // TIM – Epic 3 (US-3.1): leveranciers [code => naam]; leveranciers
@@ -70,13 +70,15 @@ Elke leverancier maakt zijn Excel anders. Bij Tricorp heet de prijs
 **profiel** is een spiekbriefje per leverancier: "in deze kolom staat de
 code, in die kolom de prijs".
 
-[`config/wasconnect.php:127-132`](../config/wasconnect.php#L127-L132)
+[`config/wasconnect.php:164-171`](../config/wasconnect.php#L164-L171)
 
 ```php
 'profielen' => [
+    // Tricorp: matchregels en vertaaltabellen in config/tricorp.php.
     'tricorp' => $profiel([
-        'naam' => 'Tricorp', 'methode' => 'model',
+        'naam' => 'Tricorp', 'methode' => 'variant',
         'sleutel' => 'Artikel', 'maat' => 'Maat', 'kleur' => 'Kleur',
+        'product' => 'Artikelnaam',
         'inkoop' => 'Nettoprijs', 'advies' => 'Verkoopadviesprijs',
     ]),
 ```
@@ -90,7 +92,14 @@ code, in die kolom de prijs".
 | `methode`    | Hoe streng het zoeken is (zie hieronder).              |
 
 Velden die je niet invult krijgen een standaardwaarde; die staan op
-[`config/wasconnect.php:22-30`](../config/wasconnect.php#L22-L30).
+[`config/wasconnect.php:23-31`](../config/wasconnect.php#L23-L31).
+
+Tricorp gebruikt de methode `variant`: Max' matchregels met een status
+per artikel (zie `docs/max.md`, 4g). Alleen zekere koppelingen komen op
+het scherm; de rest staat in het **Matchrapport (Excel)**.
+
+Havep gebruikt de methode `modelcode`: model + kleurcode + maat, met de
+kolom "Kleurcode" als `kleurnr` (zie `docs/max.md`, 4h).
 
 ---
 
@@ -137,7 +146,7 @@ een uitkomst uit.
 
 ### 4a. Regel voor regel
 
-[`app/Services/PrijslijstKoppeling.php:88-120`](../app/Services/PrijslijstKoppeling.php#L88-L120)
+[`app/Services/PrijslijstKoppeling.php:113-145`](../app/Services/PrijslijstKoppeling.php#L113-L145)
 
 ```php
 foreach ($prijsregels as $regel) {
@@ -181,11 +190,12 @@ Zo hoeft niet de hele lijst tegelijk in het geheugen.
 De simpelste methode: de code in de lijst is precies hetzelfde als het
 veld in Exact (hoofdletters maken niet uit).
 
-[`app/Services/PrijslijstKoppeling.php:470-472`](../app/Services/PrijslijstKoppeling.php#L470-L472)
+[`app/Services/PrijslijstKoppeling.php:875-878`](../app/Services/PrijslijstKoppeling.php#L875-L878)
 
 ```php
 if ($methode !== 'model') {
-    return $index['sleutels'][mb_strtolower($sleutel)] ?? [];
+    return $index['sleutels'][mb_strtolower($sleutel)]
+        ?? $index['reserve'][mb_strtolower($sleutel)] ?? [];
 }
 ```
 
@@ -195,7 +205,7 @@ veel sneller dan elke keer alle artikelen langslopen.
 
 ### 4c. Prijs uit een kolom halen
 
-[`app/Services/PrijslijstKoppeling.php:499-503`](../app/Services/PrijslijstKoppeling.php#L499-L503)
+[`app/Services/PrijslijstKoppeling.php:905-909`](../app/Services/PrijslijstKoppeling.php#L905-L909)
 
 ```php
 // TIM – Epic 3: prijs uit een kolom van de lijst; null zonder kolom.
@@ -209,7 +219,7 @@ Geen kolom gekozen? Dan `null`, en die prijs wordt niet vergeleken.
 
 ### 4d. De uitkomst: wijkt de prijs af?
 
-[`app/Services/PrijslijstKoppeling.php:377-403`](../app/Services/PrijslijstKoppeling.php#L377-L403)
+[`app/Services/PrijslijstKoppeling.php:757-773`](../app/Services/PrijslijstKoppeling.php#L757-L773)
 
 ```php
 $wijktAf = fn (?float $prijs, string $veld) => $rij !== null
@@ -241,7 +251,7 @@ hetzelfde zijn.
 
 ### 5a. Tellen
 
-[`app/Http/Controllers/PrijslijstController.php:357-377`](../app/Http/Controllers/PrijslijstController.php#L357-L377)
+[`app/Http/Controllers/PrijslijstController.php:442-462`](../app/Http/Controllers/PrijslijstController.php#L442-L462)
 
 ```php
 // TIM – Epic 3 (US-3.3): tellingen voor een lijst.
@@ -269,11 +279,11 @@ private function cijfers(array $lijst, Import $import): array
 
 Dit zijn de grote getallen bovenaan het scherm (regels, gekoppeld,
 prijsverschillen, niet gevonden). Ze worden getoond op
-[`resources/views/prijslijst.blade.php:248-271`](../resources/views/prijslijst.blade.php#L248-L271).
+[`resources/views/prijslijst.blade.php:275-298`](../resources/views/prijslijst.blade.php#L275-L298).
 
 ### 5b. Filteren
 
-[`app/Http/Controllers/PrijslijstController.php:380-392`](../app/Http/Controllers/PrijslijstController.php#L380-L392)
+[`app/Http/Controllers/PrijslijstController.php:465-477`](../app/Http/Controllers/PrijslijstController.php#L465-L477)
 
 ```php
 // TIM – Epic 3 (US-3.3): past de regel bij het gekozen filter?
@@ -297,11 +307,11 @@ regels met een afwijkende prijs, enzovoort.
 ### 5c. Welke kolom is de prijs?
 
 De medewerker kan zelf kiezen welke kolom de inkoop- en adviesprijs is:
-[`resources/views/prijslijst.blade.php:231-242`](../resources/views/prijslijst.blade.php#L231-L242).
+[`resources/views/prijslijst.blade.php:258-269`](../resources/views/prijslijst.blade.php#L258-L269).
 
 ### 5d. Prijzen overnemen (US-3.4)
 
-[`app/Http/Controllers/PrijslijstController.php:264-287`](../app/Http/Controllers/PrijslijstController.php#L264-L287)
+[`app/Http/Controllers/PrijslijstController.php:268-291`](../app/Http/Controllers/PrijslijstController.php#L268-L291)
 
 ```php
 foreach ($this->regels($lijst, $import) as $regel) {
@@ -353,14 +363,14 @@ Route::prefix('prijslijst')->name('prijslijst.')->group(function () {
 
 | Wat                          | Waar                                                  |
 |------------------------------|-------------------------------------------------------|
-| Leveranciers uit `.env`      | `config/wasconnect.php:6`, `:116`                     |
-| Profielen                    | `config/wasconnect.php:127`                           |
+| Leveranciers uit `.env`      | `config/wasconnect.php:6`, `:153`                     |
+| Profielen                    | `config/wasconnect.php:164`                           |
 | Controle leverancier         | `app/Services/ArtikelControle.php:68`                 |
-| Koppelen regel voor regel    | `app/Services/PrijslijstKoppeling.php:57`             |
-| Uitkomst + "wijkt af"        | `app/Services/PrijslijstKoppeling.php:377`            |
-| Prijs uit kolom              | `app/Services/PrijslijstKoppeling.php:499`            |
-| Tellen                       | `app/Http/Controllers/PrijslijstController.php:357`   |
-| Filteren                     | `app/Http/Controllers/PrijslijstController.php:380`   |
-| Overnemen                    | `app/Http/Controllers/PrijslijstController.php:248`   |
+| Koppelen regel voor regel    | `app/Services/PrijslijstKoppeling.php:68`             |
+| Uitkomst + "wijkt af"        | `app/Services/PrijslijstKoppeling.php:749`            |
+| Prijs uit kolom              | `app/Services/PrijslijstKoppeling.php:906`            |
+| Tellen                       | `app/Http/Controllers/PrijslijstController.php:443`   |
+| Filteren                     | `app/Http/Controllers/PrijslijstController.php:466`   |
+| Overnemen                    | `app/Http/Controllers/PrijslijstController.php:254`   |
 | Scherm                       | `resources/views/prijslijst.blade.php`                |
 | Routes                       | `routes/web.php:44`                                   |
