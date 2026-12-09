@@ -43,7 +43,7 @@
             </button>
         </form>
 
-        {{-- VIGO – Epic 4 (US-4.3): btw-code overal VH --}}
+        {{-- VIGO – Epic 4 (US-4.2): btw-code verkoop overal VH --}}
         <form method="post" action="{{ route('artikelen.btw') }}">
             @csrf
             <button type="submit" @disabled(! $cijfers['btw'])>
@@ -51,7 +51,7 @@
             </button>
         </form>
 
-        {{-- VIGO – Epic 4 (US-4.4): btw-code inkoop op herkomst --}}
+        {{-- VIGO – Epic 4 (US-4.2): btw-code inkoop op het land --}}
         <form method="post" action="{{ route('artikelen.btw-inkoop') }}">
             @csrf
             <button type="submit" @disabled(! $cijfers['btw_inkoop'])>
@@ -173,7 +173,7 @@
                 <th>Artikelgroep</th>
                 {{-- VIGO – Epic 4: prijzen en btw --}}
                 <th class="num">Inkoop</th><th class="num">Verkoop</th>
-                <th>Btw vk</th>
+                <th>Btw vk</th><th>Btw ink</th>
                 <th>Meldingen</th><th></th>
             </tr>
         </thead>
@@ -253,7 +253,7 @@
                     @endif
                 </td>
 
-                {{-- VIGO – Epic 4 (US-4.2, US-4.3): prijzen en btw-code --}}
+                {{-- VIGO – Epic 4 (US-4.2): prijzen en btw-codes --}}
                 @foreach (['inkoopprijs' => 'Inkoopprijs',
                     'verkoopprijs' => 'Verkoopprijs'] as $naam => $veld)
                     <td class="price num">
@@ -267,6 +267,11 @@
                     <input type="text" form="{{ $formulier }}"
                         name="btw_verkoop" aria-label="Btw-code verkoop"
                         value="{{ $rij['Btw-code: Verkoop'] ?? '' }}">
+                </td>
+                <td class="btw">
+                    <input type="text" form="{{ $formulier }}"
+                        name="btw_inkoop" aria-label="Btw-code inkoop"
+                        value="{{ $rij['Btw-code inkoop'] ?? '' }}">
                 </td>
 
                 {{-- DENNIS – Epic 2: meldingen en opslaan --}}
@@ -291,7 +296,7 @@
             </tr>
         @empty
             <tr>
-                <td colspan="10" class="empty">
+                <td colspan="11" class="empty">
                     Geen artikelen met dit filter.
                 </td>
             </tr>

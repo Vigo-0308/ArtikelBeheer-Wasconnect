@@ -19,6 +19,7 @@ class ArtikelController extends Controller
         'inkoopprijs' => 'Inkoopprijs',
         'verkoopprijs' => 'Verkoopprijs',
         'btw_verkoop' => 'Btw-code: Verkoop',
+        'btw_inkoop' => 'Btw-code inkoop',
     ];
 
 
@@ -117,7 +118,7 @@ class ArtikelController extends Controller
                         .'bedrag in, bijvoorbeeld 12,50.']);
                 }
             }
-            if ($invoer === 'btw_verkoop') {
+            if (str_starts_with($invoer, 'btw_')) {
                 $waarde = strtoupper($waarde);
             }
 
@@ -159,7 +160,7 @@ class ArtikelController extends Controller
     }
 
 
-    // VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten.
+    // VIGO – Epic 4 (US-4.2): btw-code verkoop overal op VH zetten.
     public function btwAlles()
     {
         $code = config('wasconnect.btw_verkoop');

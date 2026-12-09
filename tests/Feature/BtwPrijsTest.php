@@ -80,18 +80,18 @@ class BtwPrijsTest extends TestCase
     }
 
 
-    // VIGO – Epic 4 (US-4.4): foute btw-code inkoop geeft een melding.
+    // VIGO – Epic 4 (US-4.2): foute btw-code inkoop geeft een melding.
     public function test_scherm_toont_foute_btw_inkoop(): void
     {
         $this->get('/artikelen')
             ->assertOk()
-            ->assertSee('Btw-code inkoop is leeg, moet IH')
-            ->assertSee('Btw-code inkoop is IH, moet ICP')
+            ->assertSee('Btw-code inkoop is leeg, moet IH (NL)')
+            ->assertSee('Btw-code inkoop is IH, moet ICP (BE)')
             ->assertSee('Btw-code inkoop op herkomst (2)');
     }
 
 
-    // VIGO – Epic 4 (US-4.4): knop zet de code op basis van herkomst;
+    // VIGO – Epic 4 (US-4.2): knop zet de code op basis van het land;
     // onbekende herkomst blijft zoals hij is.
     public function test_btw_inkoop_op_herkomst(): void
     {
@@ -103,6 +103,19 @@ class BtwPrijsTest extends TestCase
         $this->assertSame('IH', $this->veld('A2', 'Btw-code inkoop'));
         $this->assertSame('ICP', $this->veld('B1', 'Btw-code inkoop'));
         $this->assertSame('XX', $this->veld('C1', 'Btw-code inkoop'));
+    }
+
+
+    // VIGO – Epic 4 (US-4.2): btw-code inkoop met de hand aanpassen; kleine
+    // letters worden hoofdletters.
+    public function test_btw_inkoop_met_de_hand(): void
+    {
+        $c1 = Artikel::where('code', 'C1')->first();
+
+        $this->put("/artikelen/{$c1->id}", ['btw_inkoop' => 'imp'])
+            ->assertSessionHas('melding', 'Artikel C1 opgeslagen.');
+
+        $this->assertSame('IMP', $this->veld('C1', 'Btw-code inkoop'));
     }
 
 

@@ -24,9 +24,9 @@ Epic 4 heeft deze user stories:
 | US-4.5     | Filteren op artikelen met een leeg veld.                  |
 | US-4.6     | De lijst met lege velden downloaden.                      |
 
-Eerder had je ook al gemaakt: de btw-code verkoop altijd **VH**
-(hoofdstuk 1 t/m 3) en prijzen en btw met de hand aanpassen
-(hoofdstuk 4).
+Bij US-4.2 hoort ook de btw-code **verkoop**: die moet altijd **VH**
+zijn (hoofdstuk 1 t/m 3). In hoofdstuk 4 lees je hoe je prijzen en
+btw-codes met de hand aanpast.
 
 Zie het als een juf die huiswerk nakijkt: ze zet een rode streep bij
 elke foute btw-code, en ze heeft een stempel waarmee ze in één keer
@@ -42,7 +42,7 @@ later zelf veranderen zonder dat er iets geprogrammeerd hoeft te worden.
 [`config/wasconnect.php:179-180`](../config/wasconnect.php#L179-L180)
 
 ```php
-// VIGO – Epic 4 (US-4.3): btw-code verkoop moet altijd VH zijn
+// VIGO – Epic 4 (US-4.2): btw-code verkoop moet altijd VH zijn
 'btw_verkoop' => 'VH',
 ```
 
@@ -60,7 +60,7 @@ btw-code kijkt.
 [`app/Services/ArtikelControle.php:55-66`](../app/Services/ArtikelControle.php#L55-L66)
 
 ```php
-// VIGO – Epic 4 (US-4.3): btw-code verkoop moet VH zijn
+// VIGO – Epic 4 (US-4.2): btw-code verkoop moet VH zijn
 $btw = $tekst('Btw-code: Verkoop');
 $moet = $this->config['btw_verkoop'];
 if ($btw === '') {
@@ -97,7 +97,7 @@ erachter.
 [`resources/views/artikelen.blade.php:46-52`](../resources/views/artikelen.blade.php#L46-L52)
 
 ```blade
-{{-- VIGO – Epic 4 (US-4.3): btw-code overal VH --}}
+{{-- VIGO – Epic 4 (US-4.2): btw-code verkoop overal VH --}}
 <form method="post" action="{{ route('artikelen.btw') }}">
     @csrf
     <button type="submit" @disabled(! $cijfers['btw'])>
@@ -116,17 +116,17 @@ De knop stuurt je naar deze route:
 [`routes/web.php:40-42`](../routes/web.php#L40-L42)
 
 ```php
-// VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten
+// VIGO – Epic 4 (US-4.2): btw-code verkoop overal op VH zetten
 Route::post('/artikelen/btw-verkoop', [Artikel::class, 'btwAlles'])
     ->name('artikelen.btw');
 ```
 
 En die route roept deze functie aan:
 
-[`app/Http/Controllers/ArtikelController.php:162-178`](../app/Http/Controllers/ArtikelController.php#L162-L178)
+[`app/Http/Controllers/ArtikelController.php:163-179`](../app/Http/Controllers/ArtikelController.php#L163-L179)
 
 ```php
-// VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten.
+// VIGO – Epic 4 (US-4.2): btw-code verkoop overal op VH zetten.
 public function btwAlles()
 {
     $code = config('wasconnect.btw_verkoop');
@@ -162,9 +162,9 @@ Wat gebeurt er?
 ### 4a. Welke velden mogen aangepast worden?
 
 Dennis heeft een lijstje gemaakt van velden die je mag aanpassen. Jij
-hebt daar de prijzen en de btw-code aan toegevoegd.
+hebt daar de prijzen en de twee btw-codes aan toegevoegd.
 
-[`app/Http/Controllers/ArtikelController.php:15-22`](../app/Http/Controllers/ArtikelController.php#L15-L22)
+[`app/Http/Controllers/ArtikelController.php:15-23`](../app/Http/Controllers/ArtikelController.php#L15-L23)
 
 ```php
 // DENNIS / VIGO – Epic 2 en 4: invoerveld => Exact-veld.
@@ -174,6 +174,7 @@ private const BEWERKBAAR = [
     'inkoopprijs' => 'Inkoopprijs',
     'verkoopprijs' => 'Verkoopprijs',
     'btw_verkoop' => 'Btw-code: Verkoop',
+    'btw_inkoop' => 'Btw-code inkoop',
 ];
 ```
 
@@ -183,10 +184,10 @@ Code), kan niemand aanpassen.
 
 ### 4b. De invulvakjes in de tabel
 
-[`resources/views/artikelen.blade.php:256-270`](../resources/views/artikelen.blade.php#L256-L270)
+[`resources/views/artikelen.blade.php:256-275`](../resources/views/artikelen.blade.php#L256-L275)
 
 ```blade
-{{-- VIGO – Epic 4 (US-4.2, US-4.3): prijzen en btw-code --}}
+{{-- VIGO – Epic 4 (US-4.2): prijzen en btw-codes --}}
 @foreach (['inkoopprijs' => 'Inkoopprijs',
     'verkoopprijs' => 'Verkoopprijs'] as $naam => $veld)
     <td class="price num">
@@ -201,6 +202,11 @@ Code), kan niemand aanpassen.
         name="btw_verkoop" aria-label="Btw-code verkoop"
         value="{{ $rij['Btw-code: Verkoop'] ?? '' }}">
 </td>
+<td class="btw">
+    <input type="text" form="{{ $formulier }}"
+        name="btw_inkoop" aria-label="Btw-code inkoop"
+        value="{{ $rij['Btw-code inkoop'] ?? '' }}">
+</td>
 ```
 
 - `@foreach` maakt twee vakjes (inkoop en verkoop) met dezelfde code,
@@ -210,6 +216,8 @@ Code), kan niemand aanpassen.
   `12.5`. Dat doet `Bedrag::toon` van Max.
 - `form="{{ $formulier }}"`: het vakje hoort bij de **Opslaan**-knop aan
   het eind van dezelfde regel.
+- De laatste twee vakjes zijn de btw-code verkoop ("Btw vk") en de
+  btw-code inkoop ("Btw ink").
 
 De kolomkoppen staan op
 [`resources/views/artikelen.blade.php:174-176`](../resources/views/artikelen.blade.php#L174-L176).
@@ -217,9 +225,9 @@ De kolomkoppen staan op
 ### 4c. Opslaan: is het wel een bedrag?
 
 Als je op **Opslaan** drukt, komt alles binnen in `update`. Jouw stukje
-controleert de prijzen en de btw-code.
+controleert de prijzen en de btw-codes.
 
-[`app/Http/Controllers/ArtikelController.php:112-122`](../app/Http/Controllers/ArtikelController.php#L112-L122)
+[`app/Http/Controllers/ArtikelController.php:113-123`](../app/Http/Controllers/ArtikelController.php#L113-L123)
 
 ```php
 // VIGO – Epic 4 (US-4.2): prijs is een bedrag, btw in hoofdletters
@@ -230,7 +238,7 @@ if (str_ends_with($invoer, 'prijs') && $waarde !== '') {
             .'bedrag in, bijvoorbeeld 12,50.']);
     }
 }
-if ($invoer === 'btw_verkoop') {
+if (str_starts_with($invoer, 'btw_')) {
     $waarde = strtoupper($waarde);
 }
 ```
@@ -241,7 +249,8 @@ if ($invoer === 'btw_verkoop') {
 3. Lukt dat niet (bijvoorbeeld "abc")? Dan `null`, en de medewerker
    krijgt de melding "Vul bij Inkoopprijs een bedrag in, bijvoorbeeld
    12,50." Er wordt **niets** opgeslagen.
-4. De btw-code wordt altijd hoofdletters: `vh` wordt `VH`.
+4. Begint de naam met `btw_` (btw verkoop of btw inkoop)? Dan wordt de
+   code altijd hoofdletters: `vh` wordt `VH`, `icp` wordt `ICP`.
 
 ---
 
@@ -289,7 +298,7 @@ niet? Pas het hier aan, of zet het in `.env` (bijvoorbeeld
 
 ### 5b. Het hulpje: land → herkomst → btw-code
 
-[`app/Services/ArtikelControle.php:145-162`](../app/Services/ArtikelControle.php#L145-L162)
+[`app/Services/ArtikelControle.php:148-165`](../app/Services/ArtikelControle.php#L148-L165)
 
 ```php
 public function herkomst(string $naam): array
@@ -385,13 +394,13 @@ staat, laten we gewoon als code zien.
 
 ---
 
-## 6. Btw-code inkoop controleren en aanpassen
+## 6. Btw-code inkoop controleren en aanpassen (US-4.2)
 
 ### 6a. Welke code hoort bij dit artikel?
 
 Een klein hulpje zoekt het antwoord op, met het hulpje van 5b.
 
-[`app/Services/ArtikelControle.php:165-173`](../app/Services/ArtikelControle.php#L165-L173)
+[`app/Services/ArtikelControle.php:168-176`](../app/Services/ArtikelControle.php#L168-L176)
 
 ```php
 public function btwInkoop(array $rij): string
@@ -413,34 +422,38 @@ en doen we ook niets. Liever niets doen dan iets fout zetten.
 
 ### 6b. Controleren: rode melding
 
-[`app/Services/ArtikelControle.php:91-98`](../app/Services/ArtikelControle.php#L91-L98)
+[`app/Services/ArtikelControle.php:91-101`](../app/Services/ArtikelControle.php#L91-L101)
 
 ```php
-// VIGO – Epic 4 (US-4.4): btw-code inkoop past bij de herkomst
-$inkoop = $this->btwInkoop($rij);
+$naam = $this->config['leveranciers'][$tekst('Leveranciercode')] ?? '';
+$herkomst = $this->herkomst($naam);
 $btwInkoop = $tekst('Btw-code inkoop');
-if ($inkoop !== '' && strtoupper($btwInkoop) !== $inkoop) {
+if ($herkomst['btw'] !== ''
+    && strtoupper($btwInkoop) !== $herkomst['btw']) {
     $meldingen[] = $this->melding('fout', 'btw_inkoop',
         'Btw-code inkoop is '.($btwInkoop ?: 'leeg')
-        .", moet $inkoop");
+        .", moet {$herkomst['btw']} ({$herkomst['land']})");
 }
 ```
 
-- Is de code anders dan het hulpje zegt? Dan een rode melding, zoals
-  "Btw-code inkoop is IH, moet ICP".
+- We zoeken de naam van de leverancier op, en vragen het hulpje van 5b
+  welk land en welke btw-code erbij horen.
+- Is de code anders? Dan een rode melding, zoals "Btw-code inkoop is IH,
+  moet ICP (BE)". Tussen haakjes staat het land, zodat je meteen ziet
+  waarom.
 - `?: 'leeg'` betekent: staat er niks, schrijf dan het woord "leeg".
 - Het woord `'btw_inkoop'` zorgt dat het filter **Toon → Btw-code
   inkoop** deze artikelen vindt, en dat het getal "btw inkoop" bovenaan
   klopt. Daarvoor staat `'btw_inkoop'` ook in de lijstjes van Dennis
-  ([`app/Http/Controllers/ArtikelController.php:46`](../app/Http/Controllers/ArtikelController.php#L46)
-  en [regel 77-78](../app/Http/Controllers/ArtikelController.php#L77-L78)).
+  ([`app/Http/Controllers/ArtikelController.php:47`](../app/Http/Controllers/ArtikelController.php#L47)
+  en [regel 78-79](../app/Http/Controllers/ArtikelController.php#L78-L79)).
 
 ### 6c. Eén knop: btw-code inkoop op herkomst
 
 [`resources/views/artikelen.blade.php:54-60`](../resources/views/artikelen.blade.php#L54-L60)
 
 ```blade
-{{-- VIGO – Epic 4 (US-4.4): btw-code inkoop op herkomst --}}
+{{-- VIGO – Epic 4 (US-4.2): btw-code inkoop op het land --}}
 <form method="post" action="{{ route('artikelen.btw-inkoop') }}">
     @csrf
     <button type="submit" @disabled(! $cijfers['btw_inkoop'])>
@@ -452,20 +465,17 @@ if ($inkoop !== '' && strtoupper($btwInkoop) !== $inkoop) {
 Dit werkt net als de knop "overal VH": tussen haakjes staat hoeveel
 artikelen fout zijn, en bij 0 kun je niet drukken.
 
-De routes voor deze knop en voor "prijzen in %" (hoofdstuk 7):
+De route voor deze knop:
 
-[`routes/web.php:50-55`](../routes/web.php#L50-L55)
+[`routes/web.php:50-52`](../routes/web.php#L50-L52)
 
 ```php
-// VIGO – Epic 4 (US-4.4, US-4.5): btw-code inkoop op herkomst en prijzen
-// procentueel aanpassen
+// VIGO – Epic 4 (US-4.2): btw-code inkoop op het land van de leverancier
 Route::post('/artikelen/btw-inkoop', [BtwPrijs::class, 'btwInkoop'])
     ->name('artikelen.btw-inkoop');
-Route::post('/artikelen/prijzen-procent', [BtwPrijs::class, 'procent'])
-    ->name('artikelen.procent');
 ```
 
-Beide gaan naar jouw eigen controller, `BtwPrijsController`:
+Die gaat naar jouw eigen controller, `BtwPrijsController`:
 
 [`app/Http/Controllers/BtwPrijsController.php:52-70`](../app/Http/Controllers/BtwPrijsController.php#L52-L70)
 
@@ -493,6 +503,13 @@ public function btwInkoop()
 2. Vraag het hulpje welke code het moet zijn (`$moet`).
 3. Weten we het, en is het nu anders? Dan aanpassen en opslaan.
 4. Terug naar het scherm met een groen briefje.
+
+### 6d. Met de hand aanpassen
+
+Kent de app het land van een leverancier niet, dan kan de knop niets
+doen. Daarom staat de btw-code inkoop ook als invulvakje in de tabel
+(kolom "Btw ink"). Pas hem aan en druk op **Opslaan**. Hoe dat werkt,
+lees je in hoofdstuk 4.
 
 ---
 
@@ -537,7 +554,7 @@ Alle velden staan in een `<div class="row">`. Die class zet ze netjes
 
 De lijst met artikelgroepen komt uit de controller van Dennis, waar jij
 één regel bij hebt gezet
-([`app/Http/Controllers/ArtikelController.php:96-98`](../app/Http/Controllers/ArtikelController.php#L96-L98)).
+([`app/Http/Controllers/ArtikelController.php:97-99`](../app/Http/Controllers/ArtikelController.php#L97-L99)).
 
 ### 7b. Artikelen aanvinken
 
@@ -565,6 +582,10 @@ De kolomkop met het `%`-teken staat op
 [`resources/views/artikelen.blade.php:170-171`](../resources/views/artikelen.blade.php#L170-L171).
 
 ### 7c. Rekenen en opslaan
+
+Het formulier gaat naar de route `artikelen.procent`
+([`routes/web.php:55-57`](../routes/web.php#L55-L57)), en die roept
+`procent` aan:
 
 [`app/Http/Controllers/BtwPrijsController.php:73-128`](../app/Http/Controllers/BtwPrijsController.php#L73-L128)
 
@@ -638,8 +659,8 @@ leverancier, per artikelgroep en voor aangevinkte artikelen. Draai ze met
 | Landen, EU, btw-code inkoop  | `config/wasconnect.php:183`                    |
 | Controle btw-code            | `app/Services/ArtikelControle.php:55`          |
 | Controle btw-code inkoop     | `app/Services/ArtikelControle.php:91`          |
-| Hulpje `herkomst()`          | `app/Services/ArtikelControle.php:145`         |
-| Hulpje `btwInkoop()`         | `app/Services/ArtikelControle.php:165`         |
+| Hulpje `herkomst()`          | `app/Services/ArtikelControle.php:148`         |
+| Hulpje `btwInkoop()`         | `app/Services/ArtikelControle.php:168`         |
 | Knop "overal VH"             | `resources/views/artikelen.blade.php:46`       |
 | Knop "inkoop op herkomst"    | `resources/views/artikelen.blade.php:54`       |
 | Formulier prijzen in %       | `resources/views/artikelen.blade.php:75`       |
@@ -648,15 +669,16 @@ leverancier, per artikelgroep en voor aangevinkte artikelen. Draai ze met
 | Scherm leveranciers en landen | `resources/views/leveranciers-landen.blade.php` |
 | Route "overal VH"            | `routes/web.php:40`                            |
 | Route leveranciers en landen | `routes/web.php:45`                            |
-| Routes inkoop en prijzen %   | `routes/web.php:50`                            |
-| `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:162` |
-| Artikelgroepen voor %        | `app/Http/Controllers/ArtikelController.php:96`  |
+| Route btw inkoop             | `routes/web.php:50`                            |
+| Route prijzen in %           | `routes/web.php:55`                            |
+| `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:163` |
+| Artikelgroepen voor %        | `app/Http/Controllers/ArtikelController.php:97`  |
 | `landen()`                   | `app/Http/Controllers/BtwPrijsController.php:21` |
 | `btwInkoop()`                | `app/Http/Controllers/BtwPrijsController.php:52` |
 | `procent()`                  | `app/Http/Controllers/BtwPrijsController.php:73` |
 | Bewerkbare velden            | `app/Http/Controllers/ArtikelController.php:15`  |
 | Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:256`      |
-| Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:112` |
+| Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:113` |
 | Tests                        | `tests/Feature/BtwPrijsTest.php`               |
 
 ## Hulpjes van anderen die je gebruikt

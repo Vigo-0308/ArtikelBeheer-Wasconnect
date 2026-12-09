@@ -332,7 +332,7 @@ DB::transaction(function () use ($wijzigingen) {
 
 ## Routes
 
-[`routes/web.php:58-67`](../routes/web.php#L58-L67)
+[`routes/web.php:60-69`](../routes/web.php#L60-L69)
 
 ```php
 // TIM – Epic 3 (US-3.1 t/m 3.4): prijslijsten van leveranciers
@@ -363,4 +363,4 @@ Route::prefix('prijslijst')->name('prijslijst.')->group(function () {
 | Filteren                     | `app/Http/Controllers/PrijslijstController.php:380`   |
 | Overnemen                    | `app/Http/Controllers/PrijslijstController.php:248`   |
 | Scherm                       | `resources/views/prijslijst.blade.php`                |
-| Routes                       | `routes/web.php:58`                                   |
+| Routes                       | `routes/web.php:60`                                   |
