@@ -202,7 +202,7 @@ Het voorstel is **alleen ter info**. Exact kan de artikelgroep niet via
 een import wijzigen, dus er is geen knop om het over te nemen. De
 medewerker ziet het voorstel en past de groep zelf in Exact aan:
 
-[`resources/views/artikelen.blade.php:251-259`](../resources/views/artikelen.blade.php#L251-L259)
+[`resources/views/artikelen.blade.php:265-273`](../resources/views/artikelen.blade.php#L265-L273)
 
 ```blade
 <td>
@@ -222,15 +222,17 @@ medewerker ziet het voorstel en past de groep zelf in Exact aan:
 
 ### 4a. Alles controleren, tellen, zoeken
 
-[`app/Http/Controllers/ArtikelController.php:28-54`](../app/Http/Controllers/ArtikelController.php#L28-L54)
+[`app/Http/Controllers/ArtikelController.php:28-60`](../app/Http/Controllers/ArtikelController.php#L28-L60)
 
 ```php
 public function index(Request $request)
 {
     $controle = $this->controle();
+    // ...
     $alle = $this->import()->artikelen()->orderBy('id')->get()
-        ->each(function (Artikel $a) use ($controle) {
+        ->each(function (Artikel $a) use ($controle, $kolommen) {
             $a->controle = $controle->controleer($a->huidig);
+            // ...
         });
     // ...
     $cijfers = [
@@ -247,7 +249,7 @@ public function index(Request $request)
 
 Daarna het **zoeken en filteren**:
 
-[`app/Http/Controllers/ArtikelController.php:60-82`](../app/Http/Controllers/ArtikelController.php#L60-L82)
+[`app/Http/Controllers/ArtikelController.php:67-96`](../app/Http/Controllers/ArtikelController.php#L67-L96)
 
 ```php
 $tekst = mb_strtolower(implode(' ', [
@@ -273,7 +275,7 @@ doet. Tot slot verdelen we de lijst in pagina's van 50 (regel 83-87).
 
 ### 4b. Eén voorstel overnemen
 
-[`app/Http/Controllers/ArtikelController.php:135-142`](../app/Http/Controllers/ArtikelController.php#L135-L142)
+[`app/Http/Controllers/ArtikelController.php:153-160`](../app/Http/Controllers/ArtikelController.php#L153-L160)
 
 ```php
 public function voorstel(Artikel $artikel)
@@ -290,7 +292,7 @@ Vraag het voorstel op, zet het in de omschrijving, opslaan, terug.
 
 ### 4c. Alles in één keer verbeteren
 
-[`app/Http/Controllers/ArtikelController.php:146-160`](../app/Http/Controllers/ArtikelController.php#L146-L160)
+[`app/Http/Controllers/ArtikelController.php:164-178`](../app/Http/Controllers/ArtikelController.php#L164-L178)
 
 ```php
 public function verbeterAlles()
@@ -330,7 +332,7 @@ zie je per kolom wie wat gemaakt heeft:
 
 Een stukje uit de omschrijvingskolom:
 
-[`resources/views/artikelen.blade.php:218-220`](../resources/views/artikelen.blade.php#L218-L220)
+[`resources/views/artikelen.blade.php:232-234`](../resources/views/artikelen.blade.php#L232-L234)
 
 ```blade
 <span @class(['over60' => $lengte > $max])>
@@ -382,8 +384,8 @@ spelregel kapot gemaakt.
 | Controle-machine             | `app/Services/ArtikelControle.php:30`               |
 | Artikelgroep raden           | `app/Services/ArtikelControle.php:113`              |
 | Overzicht/zoeken/filteren    | `app/Http/Controllers/ArtikelController.php:28`     |
-| Opslaan                      | `app/Http/Controllers/ArtikelController.php:105`    |
-| Voorstel / alles verbeteren  | `app/Http/Controllers/ArtikelController.php:135-160`|
+| Opslaan                      | `app/Http/Controllers/ArtikelController.php:123`    |
+| Voorstel / alles verbeteren  | `app/Http/Controllers/ArtikelController.php:153-178`|
 | Scherm                       | `resources/views/artikelen.blade.php`               |
 | Routes                       | `routes/web.php:23-31`                              |
 | Tests                        | `tests/Unit/OmschrijvingRegelsTest.php`             |

@@ -217,4 +217,13 @@ return [
         'eu' => 'ICP',
         'buiten-eu' => 'IMP',
     ],
+
+
+    // VIGO – Epic 4 (US-4.5): velden waarop je kunt filteren als ze leeg
+    // zijn. Velden die niet in het bestand staan, laten we weg.
+    'lege_velden' => [
+        'Inkoopprijs', 'Verkoopprijs', 'Btw-code inkoop', 'Btw-code: Verkoop',
+        'Eenheid', 'Artikelgroep', 'Leveranciercode',
+        'Artikelcode leverancier',
+    ],
 ];

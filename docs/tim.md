@@ -125,7 +125,7 @@ Twee regels:
 2. **Leveranciercode die we niet kennen?** → blauwe info-melding.
 
 In de tabel laat je de naam van de leverancier zien:
-[`resources/views/artikelen.blade.php:238-246`](../resources/views/artikelen.blade.php#L238-L246).
+[`resources/views/artikelen.blade.php:252-260`](../resources/views/artikelen.blade.php#L252-L260).
 
 ---
 

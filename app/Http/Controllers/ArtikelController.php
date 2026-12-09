@@ -28,9 +28,13 @@ class ArtikelController extends Controller
     public function index(Request $request)
     {
         $controle = $this->controle();
+        // VIGO – Epic 4 (US-4.5): kolommen van het bestand, voor lege velden
+        $kolommen = $this->import()->kolommen;
         $alle = $this->import()->artikelen()->orderBy('id')->get()
-            ->each(function (Artikel $a) use ($controle) {
+            ->each(function (Artikel $a) use ($controle, $kolommen) {
                 $a->controle = $controle->controleer($a->huidig);
+                // VIGO – Epic 4 (US-4.5): welke velden zijn leeg?
+                $a->leeg = $controle->legeVelden($a->huidig, $kolommen);
             });
         $onderdelen = fn (Artikel $a) => array_column(
             $a->controle['meldingen'], 'onderdeel'
@@ -48,6 +52,8 @@ class ArtikelController extends Controller
             'leverancier' => $tel('leverancier'),
             'artikelgroep' => $tel('artikelgroep'),
             'gewijzigd' => $alle->filter->isGewijzigd()->count(),
+            // VIGO – Epic 4 (US-4.5): artikelen met een of meer lege velden
+            'leeg' => $alle->filter(fn ($a) => $a->leeg !== [])->count(),
             'te_verbeteren' => $alle->filter(
                 fn ($a) => $a->controle['voorstel'] !== $a->veld('Omschrijving')
             )->count(),
@@ -56,9 +62,10 @@ class ArtikelController extends Controller
         $zoek = mb_strtolower(trim((string) $request->query('q', '')));
         $toon = $request->query('toon', 'alle');
         $leverancier = (string) $request->query('leverancier', '');
+        $leeg = (string) $request->query('leeg', '');
 
         $lijst = $alle->filter(function (Artikel $a) use (
-            $zoek, $toon, $leverancier, $onderdelen
+            $zoek, $toon, $leverancier, $onderdelen, $leeg
         ) {
             $tekst = mb_strtolower(implode(' ', [
                 $a->veld('Code'), $a->veld('Omschrijving'),
@@ -69,6 +76,13 @@ class ArtikelController extends Controller
             }
             if ($leverancier !== ''
                 && $a->veld('Leveranciercode') !== $leverancier) {
+                return false;
+            }
+            // VIGO – Epic 4 (US-4.5): filter op een leeg veld ('*' = een of
+            // meer lege velden)
+            $lege = $leeg === '*'
+                ? $a->leeg : array_intersect([$leeg], $a->leeg);
+            if ($leeg !== '' && $lege === []) {
                 return false;
             }
 
@@ -97,6 +111,10 @@ class ArtikelController extends Controller
             // VIGO – Epic 4 (US-4.3): artikelgroepen om uit te kiezen
             'artikelgroepen' => $alle->map->veld('Artikelgroep')
                 ->filter()->unique()->sort()->values(),
+            // VIGO – Epic 4 (US-4.5): velden voor het filter "Leeg veld"
+            'legeVelden' => array_values(array_intersect(
+                config('wasconnect.lege_velden'), $kolommen
+            )),
         ]);
     }
 
