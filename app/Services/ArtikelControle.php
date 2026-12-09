@@ -52,7 +52,7 @@ class ArtikelControle
             );
         }
 
-        // VIGO – Epic 4 (US-4.3): btw-code verkoop moet VH zijn
+        // VIGO – Epic 4 (US-4.2): btw-code verkoop moet VH zijn
         $btw = $tekst('Btw-code: Verkoop');
         $moet = $this->config['btw_verkoop'];
         if ($btw === '') {
@@ -88,13 +88,16 @@ class ArtikelControle
             );
         }
 
-        // VIGO – Epic 4 (US-4.4): btw-code inkoop past bij de herkomst
-        $inkoop = $this->btwInkoop($rij);
+        // VIGO – Epic 4 (US-4.2): btw-code inkoop past bij het land van de
+        // leverancier
+        $naam = $this->config['leveranciers'][$tekst('Leveranciercode')] ?? '';
+        $herkomst = $this->herkomst($naam);
         $btwInkoop = $tekst('Btw-code inkoop');
-        if ($inkoop !== '' && strtoupper($btwInkoop) !== $inkoop) {
+        if ($herkomst['btw'] !== ''
+            && strtoupper($btwInkoop) !== $herkomst['btw']) {
             $meldingen[] = $this->melding('fout', 'btw_inkoop',
                 'Btw-code inkoop is '.($btwInkoop ?: 'leeg')
-                .", moet $inkoop");
+                .", moet {$herkomst['btw']} ({$herkomst['land']})");
         }
 
         return [
@@ -162,7 +165,7 @@ class ArtikelControle
     }
 
 
-    // VIGO – Epic 4 (US-4.4): welke btw-code inkoop hoort bij dit artikel?
+    // VIGO – Epic 4 (US-4.2): welke btw-code inkoop hoort bij dit artikel?
     // Leeg als we het land van de leverancier niet weten.
     public function btwInkoop(array $rij): string
     {

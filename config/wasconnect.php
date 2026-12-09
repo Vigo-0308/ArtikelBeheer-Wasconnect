@@ -176,7 +176,7 @@ return [
     ],
 
 
-    // VIGO – Epic 4 (US-4.3): btw-code verkoop moet altijd VH zijn
+    // VIGO – Epic 4 (US-4.2): btw-code verkoop moet altijd VH zijn
     'btw_verkoop' => 'VH',
 
 

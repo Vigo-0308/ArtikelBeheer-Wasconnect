@@ -164,7 +164,7 @@ Het stukje voor de artikelgroep staat op
 
 ### De artikelgroep raden
 
-[`app/Services/ArtikelControle.php:110-132`](../app/Services/ArtikelControle.php#L110-L132)
+[`app/Services/ArtikelControle.php:113-135`](../app/Services/ArtikelControle.php#L113-L135)
 
 ```php
 public function groepVoorstel(array $rij): string
@@ -222,7 +222,7 @@ medewerker ziet het voorstel en past de groep zelf in Exact aan:
 
 ### 4a. Alles controleren, tellen, zoeken
 
-[`app/Http/Controllers/ArtikelController.php:27-53`](../app/Http/Controllers/ArtikelController.php#L27-L53)
+[`app/Http/Controllers/ArtikelController.php:28-54`](../app/Http/Controllers/ArtikelController.php#L28-L54)
 
 ```php
 public function index(Request $request)
@@ -247,7 +247,7 @@ public function index(Request $request)
 
 Daarna het **zoeken en filteren**:
 
-[`app/Http/Controllers/ArtikelController.php:59-81`](../app/Http/Controllers/ArtikelController.php#L59-L81)
+[`app/Http/Controllers/ArtikelController.php:60-82`](../app/Http/Controllers/ArtikelController.php#L60-L82)
 
 ```php
 $tekst = mb_strtolower(implode(' ', [
@@ -273,7 +273,7 @@ doet. Tot slot verdelen we de lijst in pagina's van 50 (regel 83-87).
 
 ### 4b. Eén voorstel overnemen
 
-[`app/Http/Controllers/ArtikelController.php:134-141`](../app/Http/Controllers/ArtikelController.php#L134-L141)
+[`app/Http/Controllers/ArtikelController.php:135-142`](../app/Http/Controllers/ArtikelController.php#L135-L142)
 
 ```php
 public function voorstel(Artikel $artikel)
@@ -290,7 +290,7 @@ Vraag het voorstel op, zet het in de omschrijving, opslaan, terug.
 
 ### 4c. Alles in één keer verbeteren
 
-[`app/Http/Controllers/ArtikelController.php:145-159`](../app/Http/Controllers/ArtikelController.php#L145-L159)
+[`app/Http/Controllers/ArtikelController.php:146-160`](../app/Http/Controllers/ArtikelController.php#L146-L160)
 
 ```php
 public function verbeterAlles()
@@ -380,10 +380,10 @@ spelregel kapot gemaakt.
 | Spelregels                   | `config/wasconnect.php:50`                          |
 | Voorstel omschrijving        | `app/Services/OmschrijvingRegels.php:21`            |
 | Controle-machine             | `app/Services/ArtikelControle.php:30`               |
-| Artikelgroep raden           | `app/Services/ArtikelControle.php:110`              |
-| Overzicht/zoeken/filteren    | `app/Http/Controllers/ArtikelController.php:27`     |
-| Opslaan                      | `app/Http/Controllers/ArtikelController.php:104`    |
-| Voorstel / alles verbeteren  | `app/Http/Controllers/ArtikelController.php:134-159`|
+| Artikelgroep raden           | `app/Services/ArtikelControle.php:113`              |
+| Overzicht/zoeken/filteren    | `app/Http/Controllers/ArtikelController.php:28`     |
+| Opslaan                      | `app/Http/Controllers/ArtikelController.php:105`    |
+| Voorstel / alles verbeteren  | `app/Http/Controllers/ArtikelController.php:135-160`|
 | Scherm                       | `resources/views/artikelen.blade.php`               |
 | Routes                       | `routes/web.php:23-31`                              |
 | Tests                        | `tests/Unit/OmschrijvingRegelsTest.php`             |

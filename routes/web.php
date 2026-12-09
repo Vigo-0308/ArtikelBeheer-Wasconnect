@@ -37,7 +37,7 @@ Route::get('/artikelen/onbekende-leveranciers', [
 ])->name('artikelen.leveranciers');
 
 
-// VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten
+// VIGO – Epic 4 (US-4.2): btw-code verkoop overal op VH zetten
 Route::post('/artikelen/btw-verkoop', [Artikel::class, 'btwAlles'])
     ->name('artikelen.btw');
 
@@ -47,10 +47,12 @@ Route::get('/artikelen/leveranciers-landen', [BtwPrijs::class, 'landen'])
     ->name('artikelen.landen');
 
 
-// VIGO – Epic 4 (US-4.4, US-4.5): btw-code inkoop op herkomst en prijzen
-// procentueel aanpassen
+// VIGO – Epic 4 (US-4.2): btw-code inkoop op het land van de leverancier
 Route::post('/artikelen/btw-inkoop', [BtwPrijs::class, 'btwInkoop'])
     ->name('artikelen.btw-inkoop');
+
+
+// VIGO – Epic 4: prijzen procentueel aanpassen
 Route::post('/artikelen/prijzen-procent', [BtwPrijs::class, 'procent'])
     ->name('artikelen.procent');
 

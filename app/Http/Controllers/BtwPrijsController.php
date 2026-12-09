@@ -49,7 +49,7 @@ class BtwPrijsController extends Controller
     }
 
 
-    // VIGO – Epic 4 (US-4.4): btw-code inkoop overal laten passen bij de
+    // VIGO – Epic 4 (US-4.2): btw-code inkoop overal laten passen bij de
     // herkomst van de leverancier.
     public function btwInkoop()
     {
