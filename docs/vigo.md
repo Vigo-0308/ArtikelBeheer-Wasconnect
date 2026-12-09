@@ -7,20 +7,26 @@ een **btw-code voor verkoop**. Wasconnect wil dat die btw-code altijd
 **VH** is (hoog tarief).
 
 Daarnaast heeft elk artikel een **btw-code inkoop**. Welke code goed is,
-hangt af van **waar de leverancier vandaan komt**: uit Nederland, uit een
-ander EU-land, of van buiten de EU.
+hangt af van **uit welk land de leverancier komt**: uit Nederland, uit
+een ander EU-land, of van buiten de EU.
 
-Jouw stuk zorgt voor deze dingen:
+Epic 4 heeft deze user stories:
 
-| User story | Wat kan de medewerker?                                  |
-|------------|---------------------------------------------------------|
-| US-4.2     | Inkoop- en verkoopprijs van een artikel aanpassen.       |
-| US-4.3     | Zien welke artikelen een foute btw-code hebben.          |
-| US-4.3     | Met één knop de btw-code overal op VH zetten.            |
-| US-4.4     | Btw-code inkoop controleren op herkomst leverancier.     |
-| US-4.4     | Met één knop de btw-code inkoop op herkomst zetten.      |
-| US-4.5     | Prijzen met een percentage aanpassen voor gekozen        |
-|            | artikelen, een artikelgroep of een leverancier.          |
+| User story | Wat kan de medewerker?                                    |
+|------------|-----------------------------------------------------------|
+| US-4.1     | Per leverancier zien uit welk land hij komt.              |
+| US-4.2     | Zien welke btw-code inkoop niet past bij het land, en     |
+|            | die aanpassen.                                            |
+| US-4.3     | Losse artikelen, een artikelgroep of een leverancier      |
+|            | kiezen om de prijzen van aan te passen.                   |
+| US-4.4     | Prijzen met een percentage verhogen of verlagen, en oud   |
+|            | en nieuw vergelijken.                                     |
+| US-4.5     | Filteren op artikelen met een leeg veld.                  |
+| US-4.6     | De lijst met lege velden downloaden.                      |
+
+Eerder had je ook al gemaakt: de btw-code verkoop altijd **VH**
+(hoofdstuk 1 t/m 3) en prijzen en btw met de hand aanpassen
+(hoofdstuk 4).
 
 Zie het als een juf die huiswerk nakijkt: ze zet een rode streep bij
 elke foute btw-code, en ze heeft een stempel waarmee ze in één keer
@@ -177,7 +183,7 @@ Code), kan niemand aanpassen.
 
 ### 4b. De invulvakjes in de tabel
 
-[`resources/views/artikelen.blade.php:251-265`](../resources/views/artikelen.blade.php#L251-L265)
+[`resources/views/artikelen.blade.php:256-270`](../resources/views/artikelen.blade.php#L256-L270)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.2, US-4.3): prijzen en btw-code --}}
@@ -206,7 +212,7 @@ Code), kan niemand aanpassen.
   het eind van dezelfde regel.
 
 De kolomkoppen staan op
-[`resources/views/artikelen.blade.php:169-171`](../resources/views/artikelen.blade.php#L169-L171).
+[`resources/views/artikelen.blade.php:174-176`](../resources/views/artikelen.blade.php#L174-L176).
 
 ### 4c. Opslaan: is het wel een bedrag?
 
@@ -239,24 +245,27 @@ if ($invoer === 'btw_verkoop') {
 
 ---
 
-## 5. Btw-code inkoop op basis van herkomst (US-4.4)
+## 5. Uit welk land komt de leverancier? (US-4.1)
 
-### 5a. De spelregel: waar komt de leverancier vandaan?
+### 5a. De spelregels: land, EU en btw-code
 
-Ook deze regel staat in de config, net als "VH".
+Ook deze regels staan in de config, net als "VH".
 
-[`config/wasconnect.php:183-201`](../config/wasconnect.php#L183-L201)
+[`config/wasconnect.php:183-219`](../config/wasconnect.php#L183-L219)
 
 ```php
-'herkomst' => [
-    'MTS' => env('WASCONNECT_HERKOMST_MTS', 'nl'),
-    'Ballyclare' => env('WASCONNECT_HERKOMST_BALLYCLARE', 'buiten-eu'),
-    'Tricorp' => env('WASCONNECT_HERKOMST_TRICORP', 'nl'),
-    'Blaklader' => env('WASCONNECT_HERKOMST_BLAKLADER', 'eu'),
-    'Havep' => env('WASCONNECT_HERKOMST_HAVEP', 'nl'),
-    'Dassy' => env('WASCONNECT_HERKOMST_DASSY', 'eu'),
-    'Bestex' => env('WASCONNECT_HERKOMST_BESTEX', 'nl'),
+'landen' => [
+    'MTS' => env('WASCONNECT_LAND_MTS', 'NL'),
+    'Ballyclare' => env('WASCONNECT_LAND_BALLYCLARE', 'GB'),
+    'Tricorp' => env('WASCONNECT_LAND_TRICORP', 'NL'),
+    // ...
 ],
+// ...
+'eu_landen' => [
+    'AT' => 'Oostenrijk', 'BE' => 'België', 'BG' => 'Bulgarije',
+    // ...
+],
+// ...
 'btw_inkoop' => [
     'nl' => 'IH',
     'eu' => 'ICP',
@@ -264,46 +273,145 @@ Ook deze regel staat in de config, net als "VH".
 ],
 ```
 
-Het zijn twee lijstjes:
+Het zijn drie lijstjes:
 
-1. **herkomst**: per leverancier staat er waar hij vandaan komt. Er zijn
-   maar drie keuzes: `nl`, `eu` of `buiten-eu`.
-2. **btw_inkoop**: per herkomst staat welke btw-code erbij hoort.
+1. **landen**: per leverancier de landcode, zoals `NL` (Nederland), `BE`
+   (België) of `GB` (Verenigd Koninkrijk).
+2. **eu_landen**: alle landen van de EU, behalve Nederland, met de naam
+   die we op het scherm laten zien.
+3. **btw_inkoop**: welke btw-code hoort bij Nederland (`nl`), de EU
+   (`eu`) en de rest van de wereld (`buiten-eu`).
 
-Let op: dit is een **aanname**. Wasconnect moet nog zeggen of het klopt,
-en de echte codes staan in Exact. Klopt er iets niet? Pas het hier aan,
-of zet het in `.env` (bijvoorbeeld `WASCONNECT_HERKOMST_MTS=eu`). Dan
-hoeft er niets geprogrammeerd te worden.
+Let op: de landen en de codes zijn een **aanname**. Wasconnect moet nog
+zeggen of het klopt, en de echte codes staan in Exact. Klopt er iets
+niet? Pas het hier aan, of zet het in `.env` (bijvoorbeeld
+`WASCONNECT_LAND_MTS=DE`). Dan hoeft er niets geprogrammeerd te worden.
 
-### 5b. Welke code hoort bij dit artikel?
+### 5b. Het hulpje: land → herkomst → btw-code
 
-Een klein hulpje in de controle-machine zoekt het antwoord op.
-
-[`app/Services/ArtikelControle.php:145-154`](../app/Services/ArtikelControle.php#L145-L154)
+[`app/Services/ArtikelControle.php:145-162`](../app/Services/ArtikelControle.php#L145-L162)
 
 ```php
-// VIGO – Epic 4 (US-4.4): welke btw-code inkoop hoort bij de herkomst
-// van de leverancier? Leeg als we de herkomst niet weten.
+public function herkomst(string $naam): array
+{
+    $land = strtoupper((string) ($this->config['landen'][$naam] ?? ''));
+    $herkomst = match (true) {
+        $land === '' => '',
+        $land === 'NL' => 'nl',
+        isset($this->config['eu_landen'][$land]) => 'eu',
+        default => 'buiten-eu',
+    };
+
+    return [
+        'land' => $land,
+        'herkomst' => $herkomst,
+        'btw' => $this->config['btw_inkoop'][$herkomst] ?? '',
+    ];
+}
+```
+
+Je geeft de naam van een leverancier, en je krijgt drie dingen terug:
+
+1. Het **land**, bijvoorbeeld `BE`.
+2. De **herkomst**: `match (true)` is een rijtje vragen; het eerste
+   antwoord dat klopt wint. Geen land? Leeg. `NL`? Dan `nl`. Staat het in
+   het EU-lijstje? Dan `eu`. Anders `buiten-eu`.
+3. De **btw-code** die bij die herkomst hoort, bijvoorbeeld `ICP`.
+
+### 5c. Het overzicht: leveranciers en landen
+
+Op het scherm Artikelen staat de knop **Leveranciers en landen**
+([`resources/views/artikelen.blade.php:67-70`](../resources/views/artikelen.blade.php#L67-L70)).
+Die brengt je naar deze route:
+
+[`routes/web.php:45-47`](../routes/web.php#L45-L47)
+
+```php
+// VIGO – Epic 4 (US-4.1): per leverancier het land en de btw-code inkoop
+Route::get('/artikelen/leveranciers-landen', [BtwPrijs::class, 'landen'])
+    ->name('artikelen.landen');
+```
+
+De functie `landen` maakt het lijstje:
+
+[`app/Http/Controllers/BtwPrijsController.php:21-49`](../app/Http/Controllers/BtwPrijsController.php#L21-L49)
+
+```php
+foreach ($this->import()->artikelen()->cursor() as $artikel) {
+    $code = $artikel->veld('Leveranciercode');
+    $moet = $controle->btwInkoop($artikel->huidig);
+    $nu = strtoupper($artikel->veld('Btw-code inkoop'));
+    $tellers[$code] ??= ['artikelen' => 0, 'fout' => 0];
+    $tellers[$code]['artikelen']++;
+    if ($moet !== '' && $nu !== $moet) {
+        $tellers[$code]['fout']++;
+    }
+}
+
+$leveranciers = [];
+foreach (config('wasconnect.leveranciers', []) as $code => $naam) {
+    $leveranciers[] = ['code' => $code, 'naam' => $naam]
+        + $controle->herkomst($naam)
+        + ($tellers[$code] ?? ['artikelen' => 0, 'fout' => 0]);
+}
+```
+
+1. Eerst tellen we per leverancier hoeveel artikelen hij heeft, en hoeveel
+   daarvan een foute btw-code inkoop hebben. `??=` betekent: "bestaat dit
+   vakje nog niet, zet er dan eerst nullen in".
+2. Dan maken we per bekende leverancier (lijstje van Tim) één regel: naam
+   en code, plus wat het hulpje van 5b zegt, plus de tellers.
+
+Het scherm zelf staat in
+[`resources/views/leveranciers-landen.blade.php`](../resources/views/leveranciers-landen.blade.php).
+Per leverancier zie je: land, herkomst (Nederland, EU of buiten de EU),
+de btw-code inkoop, het aantal artikelen en hoeveel er fout zijn. Klik
+je op dat laatste getal, dan zie je meteen die foute artikelen.
+
+[`resources/views/leveranciers-landen.blade.php:28-34`](../resources/views/leveranciers-landen.blade.php#L28-L34)
+
+```blade
+@php
+    $landNamen = ['NL' => 'Nederland', 'GB' => 'Verenigd Koninkrijk',
+        'CH' => 'Zwitserland', 'NO' => 'Noorwegen', 'TR' => 'Turkije',
+        'CN' => 'China'] + $euLanden;
+    $herkomstNamen = ['nl' => 'Nederland', 'eu' => 'EU',
+        'buiten-eu' => 'Buiten de EU'];
+@endphp
+```
+
+Zo wordt `BE` op het scherm "België". Een land dat niet in het lijstje
+staat, laten we gewoon als code zien.
+
+---
+
+## 6. Btw-code inkoop controleren en aanpassen
+
+### 6a. Welke code hoort bij dit artikel?
+
+Een klein hulpje zoekt het antwoord op, met het hulpje van 5b.
+
+[`app/Services/ArtikelControle.php:165-173`](../app/Services/ArtikelControle.php#L165-L173)
+
+```php
 public function btwInkoop(array $rij): string
 {
     $code = trim((string) ($rij['Leveranciercode'] ?? ''));
     $naam = $this->config['leveranciers'][$code] ?? '';
-    $herkomst = $this->config['herkomst'][$naam] ?? '';
 
-    return $this->config['btw_inkoop'][$herkomst] ?? '';
+    return $this->herkomst($naam)['btw'];
 }
 ```
 
-Het is net een speurtocht met drie stappen:
+Het is net een speurtocht:
 
 1. Leveranciercode `436` → naam `Tricorp` (lijstje van Tim).
-2. Naam `Tricorp` → herkomst `nl`.
-3. Herkomst `nl` → btw-code `IH`.
+2. Naam `Tricorp` → land `NL` → herkomst `nl` → btw-code `IH`.
 
-Weten we de leverancier niet? Dan komt er niets (`''`) uit, en doen we
-ook niets. Liever niets doen dan iets fout zetten.
+Weten we de leverancier of het land niet? Dan komt er niets (`''`) uit,
+en doen we ook niets. Liever niets doen dan iets fout zetten.
 
-### 5c. Controleren: rode melding
+### 6b. Controleren: rode melding
 
 [`app/Services/ArtikelControle.php:91-98`](../app/Services/ArtikelControle.php#L91-L98)
 
@@ -327,7 +435,7 @@ if ($inkoop !== '' && strtoupper($btwInkoop) !== $inkoop) {
   ([`app/Http/Controllers/ArtikelController.php:46`](../app/Http/Controllers/ArtikelController.php#L46)
   en [regel 77-78](../app/Http/Controllers/ArtikelController.php#L77-L78)).
 
-### 5d. Eén knop: btw-code inkoop op herkomst
+### 6c. Eén knop: btw-code inkoop op herkomst
 
 [`resources/views/artikelen.blade.php:54-60`](../resources/views/artikelen.blade.php#L54-L60)
 
@@ -344,9 +452,9 @@ if ($inkoop !== '' && strtoupper($btwInkoop) !== $inkoop) {
 Dit werkt net als de knop "overal VH": tussen haakjes staat hoeveel
 artikelen fout zijn, en bij 0 kun je niet drukken.
 
-De routes voor deze knop en voor "prijzen in %" (hoofdstuk 6):
+De routes voor deze knop en voor "prijzen in %" (hoofdstuk 7):
 
-[`routes/web.php:45-50`](../routes/web.php#L45-L50)
+[`routes/web.php:50-55`](../routes/web.php#L50-L55)
 
 ```php
 // VIGO – Epic 4 (US-4.4, US-4.5): btw-code inkoop op herkomst en prijzen
@@ -359,7 +467,7 @@ Route::post('/artikelen/prijzen-procent', [BtwPrijs::class, 'procent'])
 
 Beide gaan naar jouw eigen controller, `BtwPrijsController`:
 
-[`app/Http/Controllers/BtwPrijsController.php:21-39`](../app/Http/Controllers/BtwPrijsController.php#L21-L39)
+[`app/Http/Controllers/BtwPrijsController.php:52-70`](../app/Http/Controllers/BtwPrijsController.php#L52-L70)
 
 ```php
 public function btwInkoop()
@@ -388,14 +496,14 @@ public function btwInkoop()
 
 ---
 
-## 6. Prijzen procentueel aanpassen (US-4.5)
+## 7. Prijzen procentueel aanpassen
 
 Stel: Tricorp wordt 5% duurder. Dan wil je niet 1000 prijzen met de hand
 aanpassen. Met dit formulier doe je het in één keer.
 
-### 6a. Het formulier
+### 7a. Het formulier
 
-[`resources/views/artikelen.blade.php:70-116`](../resources/views/artikelen.blade.php#L70-L116)
+[`resources/views/artikelen.blade.php:75-121`](../resources/views/artikelen.blade.php#L75-L121)
 
 ```blade
 <form id="prijzen-procent" class="panel" method="post"
@@ -431,11 +539,11 @@ De lijst met artikelgroepen komt uit de controller van Dennis, waar jij
 één regel bij hebt gezet
 ([`app/Http/Controllers/ArtikelController.php:96-98`](../app/Http/Controllers/ArtikelController.php#L96-L98)).
 
-### 6b. Artikelen aanvinken
+### 7b. Artikelen aanvinken
 
 Voor elke regel in de tabel staat nu een vinkje.
 
-[`resources/views/artikelen.blade.php:192-197`](../resources/views/artikelen.blade.php#L192-L197)
+[`resources/views/artikelen.blade.php:197-202`](../resources/views/artikelen.blade.php#L197-L202)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.5): artikel kiezen voor prijs in % --}}
@@ -446,7 +554,7 @@ Voor elke regel in de tabel staat nu een vinkje.
 </td>
 ```
 
-- `form="prijzen-procent"`: het vinkje hoort bij het formulier van 6a,
+- `form="prijzen-procent"`: het vinkje hoort bij het formulier van 7a,
   ook al staat het ergens anders op de pagina.
 - `name="artikelen[]"`: de `[]` betekent "een lijstje". Vink je er drie
   aan, dan krijgt de controller drie nummers.
@@ -454,11 +562,11 @@ Voor elke regel in de tabel staat nu een vinkje.
   artikelgroep of leverancier.
 
 De kolomkop met het `%`-teken staat op
-[`resources/views/artikelen.blade.php:165-166`](../resources/views/artikelen.blade.php#L165-L166).
+[`resources/views/artikelen.blade.php:170-171`](../resources/views/artikelen.blade.php#L170-L171).
 
-### 6c. Rekenen en opslaan
+### 7c. Rekenen en opslaan
 
-[`app/Http/Controllers/BtwPrijsController.php:42-97`](../app/Http/Controllers/BtwPrijsController.php#L42-L97)
+[`app/Http/Controllers/BtwPrijsController.php:73-128`](../app/Http/Controllers/BtwPrijsController.php#L73-L128)
 
 Eerst controleren we of alles goed is ingevuld:
 
@@ -511,11 +619,12 @@ allebei voldoen. Aan het eind krijg je een groen briefje, bijvoorbeeld:
 
 ---
 
-## 7. Testen
+## 8. Testen
 
 Alles van Epic 4 wordt getest in
 [`tests/Feature/BtwPrijsTest.php`](../tests/Feature/BtwPrijsTest.php):
-foute btw-code inkoop zien, de knop "op herkomst", en prijzen in % per
+het overzicht van leveranciers en landen, foute btw-code inkoop zien, de
+knop "op herkomst", en prijzen in % per
 leverancier, per artikelgroep en voor aangevinkte artikelen. Draai ze met
 `php artisan test`.
 
@@ -526,22 +635,27 @@ leverancier, per artikelgroep en voor aangevinkte artikelen. Draai ze met
 | Wat                          | Waar                                           |
 |------------------------------|------------------------------------------------|
 | Spelregel "VH"               | `config/wasconnect.php:179`                    |
-| Herkomst + btw-code inkoop   | `config/wasconnect.php:183`                    |
+| Landen, EU, btw-code inkoop  | `config/wasconnect.php:183`                    |
 | Controle btw-code            | `app/Services/ArtikelControle.php:55`          |
 | Controle btw-code inkoop     | `app/Services/ArtikelControle.php:91`          |
-| Hulpje `btwInkoop()`         | `app/Services/ArtikelControle.php:145`         |
+| Hulpje `herkomst()`          | `app/Services/ArtikelControle.php:145`         |
+| Hulpje `btwInkoop()`         | `app/Services/ArtikelControle.php:165`         |
 | Knop "overal VH"             | `resources/views/artikelen.blade.php:46`       |
 | Knop "inkoop op herkomst"    | `resources/views/artikelen.blade.php:54`       |
-| Formulier prijzen in %       | `resources/views/artikelen.blade.php:70`       |
-| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:192`      |
+| Formulier prijzen in %       | `resources/views/artikelen.blade.php:75`       |
+| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:197`      |
+| Knop "leveranciers en landen" | `resources/views/artikelen.blade.php:67`      |
+| Scherm leveranciers en landen | `resources/views/leveranciers-landen.blade.php` |
 | Route "overal VH"            | `routes/web.php:40`                            |
-| Routes inkoop en prijzen %   | `routes/web.php:45`                            |
+| Route leveranciers en landen | `routes/web.php:45`                            |
+| Routes inkoop en prijzen %   | `routes/web.php:50`                            |
 | `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:162` |
 | Artikelgroepen voor %        | `app/Http/Controllers/ArtikelController.php:96`  |
-| `btwInkoop()`                | `app/Http/Controllers/BtwPrijsController.php:21` |
-| `procent()`                  | `app/Http/Controllers/BtwPrijsController.php:42` |
+| `landen()`                   | `app/Http/Controllers/BtwPrijsController.php:21` |
+| `btwInkoop()`                | `app/Http/Controllers/BtwPrijsController.php:52` |
+| `procent()`                  | `app/Http/Controllers/BtwPrijsController.php:73` |
 | Bewerkbare velden            | `app/Http/Controllers/ArtikelController.php:15`  |
-| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:251`      |
+| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:256`      |
 | Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:112` |
 | Tests                        | `tests/Feature/BtwPrijsTest.php`               |
 

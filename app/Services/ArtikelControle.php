@@ -142,14 +142,33 @@ class ArtikelControle
     }
 
 
-    // VIGO – Epic 4 (US-4.4): welke btw-code inkoop hoort bij de herkomst
-    // van de leverancier? Leeg als we de herkomst niet weten.
+    // VIGO – Epic 4 (US-4.1): land, herkomst (nl, eu of buiten-eu) en
+    // btw-code inkoop van een leverancier. Leeg als we het land niet weten.
+    public function herkomst(string $naam): array
+    {
+        $land = strtoupper((string) ($this->config['landen'][$naam] ?? ''));
+        $herkomst = match (true) {
+            $land === '' => '',
+            $land === 'NL' => 'nl',
+            isset($this->config['eu_landen'][$land]) => 'eu',
+            default => 'buiten-eu',
+        };
+
+        return [
+            'land' => $land,
+            'herkomst' => $herkomst,
+            'btw' => $this->config['btw_inkoop'][$herkomst] ?? '',
+        ];
+    }
+
+
+    // VIGO – Epic 4 (US-4.4): welke btw-code inkoop hoort bij dit artikel?
+    // Leeg als we het land van de leverancier niet weten.
     public function btwInkoop(array $rij): string
     {
         $code = trim((string) ($rij['Leveranciercode'] ?? ''));
         $naam = $this->config['leveranciers'][$code] ?? '';
-        $herkomst = $this->config['herkomst'][$naam] ?? '';
 
-        return $this->config['btw_inkoop'][$herkomst] ?? '';
+        return $this->herkomst($naam)['btw'];
     }
 }

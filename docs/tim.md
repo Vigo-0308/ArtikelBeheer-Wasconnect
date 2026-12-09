@@ -125,7 +125,7 @@ Twee regels:
 2. **Leveranciercode die we niet kennen?** → blauwe info-melding.
 
 In de tabel laat je de naam van de leverancier zien:
-[`resources/views/artikelen.blade.php:228-236`](../resources/views/artikelen.blade.php#L228-L236).
+[`resources/views/artikelen.blade.php:233-241`](../resources/views/artikelen.blade.php#L233-L241).
 
 ---
 
@@ -332,7 +332,7 @@ DB::transaction(function () use ($wijzigingen) {
 
 ## Routes
 
-[`routes/web.php:53-62`](../routes/web.php#L53-L62)
+[`routes/web.php:58-67`](../routes/web.php#L58-L67)
 
 ```php
 // TIM – Epic 3 (US-3.1 t/m 3.4): prijslijsten van leveranciers
@@ -363,4 +363,4 @@ Route::prefix('prijslijst')->name('prijslijst.')->group(function () {
 | Filteren                     | `app/Http/Controllers/PrijslijstController.php:380`   |
 | Overnemen                    | `app/Http/Controllers/PrijslijstController.php:248`   |
 | Scherm                       | `resources/views/prijslijst.blade.php`                |
-| Routes                       | `routes/web.php:53`                                   |
+| Routes                       | `routes/web.php:58`                                   |

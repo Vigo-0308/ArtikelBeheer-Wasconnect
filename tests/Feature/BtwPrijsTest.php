@@ -15,14 +15,19 @@ class BtwPrijsTest extends TestCase
     use RefreshDatabase;
 
 
-    // VIGO – Epic 4: Tricorp (nl) en Dassy (eu), plus één onbekende
-    // leverancier.
+    // VIGO – Epic 4: Tricorp (NL), Dassy (BE) en Ballyclare (GB, zonder
+    // artikelen), plus één onbekende leverancier.
     protected function setUp(): void
     {
         parent::setUp();
         config([
-            'wasconnect.leveranciers' => ['436' => 'Tricorp', '500' => 'Dassy'],
-            'wasconnect.herkomst' => ['Tricorp' => 'nl', 'Dassy' => 'eu'],
+            'wasconnect.leveranciers' => [
+                '436' => 'Tricorp', '500' => 'Dassy', '600' => 'Ballyclare',
+            ],
+            'wasconnect.landen' => [
+                'Tricorp' => 'NL', 'Dassy' => 'BE', 'Ballyclare' => 'GB',
+            ],
+            'wasconnect.eu_landen' => ['BE' => 'België'],
             'wasconnect.btw_inkoop' => [
                 'nl' => 'IH', 'eu' => 'ICP', 'buiten-eu' => 'IMP',
             ],
@@ -59,6 +64,19 @@ class BtwPrijsTest extends TestCase
     private function veld(string $code, string $veld): mixed
     {
         return Artikel::where('code', $code)->first()->huidig[$veld];
+    }
+
+
+    // VIGO – Epic 4 (US-4.1): per leverancier het land en de btw-code.
+    public function test_overzicht_leveranciers_en_landen(): void
+    {
+        $this->get('/artikelen/leveranciers-landen')
+            ->assertOk()
+            ->assertSeeInOrder(['Tricorp', 'Nederland', 'IH'])
+            ->assertSeeInOrder(['Dassy', 'België', 'EU', 'ICP'])
+            ->assertSeeInOrder([
+                'Ballyclare', 'Verenigd Koninkrijk', 'Buiten de EU', 'IMP',
+            ]);
     }
 
 

@@ -1,7 +1,7 @@
 <?php
 
-// VIGO – Epic 4: btw-code inkoop op herkomst zetten en prijzen procentueel
-// aanpassen.
+// VIGO – Epic 4: land van de leveranciers, btw-code inkoop op herkomst
+// zetten en prijzen procentueel aanpassen.
 
 namespace App\Http\Controllers;
 
@@ -16,6 +16,37 @@ class BtwPrijsController extends Controller
         'verkoop' => ['Verkoopprijs'],
         'beide' => ['Inkoopprijs', 'Verkoopprijs'],
     ];
+
+
+    // VIGO – Epic 4 (US-4.1): overzicht per leverancier: land, herkomst,
+    // btw-code inkoop en hoeveel artikelen een foute btw-code hebben.
+    public function landen()
+    {
+        $controle = $this->controle();
+        $tellers = [];   // [code => ['artikelen' => .., 'fout' => ..]]
+        foreach ($this->import()->artikelen()->cursor() as $artikel) {
+            $code = $artikel->veld('Leveranciercode');
+            $moet = $controle->btwInkoop($artikel->huidig);
+            $nu = strtoupper($artikel->veld('Btw-code inkoop'));
+            $tellers[$code] ??= ['artikelen' => 0, 'fout' => 0];
+            $tellers[$code]['artikelen']++;
+            if ($moet !== '' && $nu !== $moet) {
+                $tellers[$code]['fout']++;
+            }
+        }
+
+        $leveranciers = [];
+        foreach (config('wasconnect.leveranciers', []) as $code => $naam) {
+            $leveranciers[] = ['code' => $code, 'naam' => $naam]
+                + $controle->herkomst($naam)
+                + ($tellers[$code] ?? ['artikelen' => 0, 'fout' => 0]);
+        }
+
+        return view('leveranciers-landen', [
+            'leveranciers' => $leveranciers,
+            'euLanden' => config('wasconnect.eu_landen'),
+        ]);
+    }
 
 
     // VIGO – Epic 4 (US-4.4): btw-code inkoop overal laten passen bij de

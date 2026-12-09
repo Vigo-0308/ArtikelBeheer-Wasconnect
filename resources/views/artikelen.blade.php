@@ -63,6 +63,11 @@
         <a class="btn" href="{{ route('artikelen.leveranciers') }}">
             Onbekende leverancierscodes bekijken
         </a>
+
+        {{-- VIGO – Epic 4 (US-4.1): naar het land per leverancier --}}
+        <a class="btn" href="{{ route('artikelen.landen') }}">
+            Leveranciers en landen
+        </a>
     </div>
 </div>
 
