@@ -1069,7 +1069,7 @@ download. Draai ze met
 - `Bedrag::lees` / `Bedrag::toon` (Max) –
   [`app/Services/Bedrag.php:10`](../app/Services/Bedrag.php#L10)
 - `$artikel->zet(...)` en `$artikel->veld(...)` (Max) –
-  [`app/Models/Artikel.php:22-37`](../app/Models/Artikel.php#L22-L37)
+  [`app/Models/Artikel.php:23-38`](../app/Models/Artikel.php#L23-L38)
 - Leverancierslijst `config('wasconnect.leveranciers')` (Tim) –
   [`config/wasconnect.php:116-121`](../config/wasconnect.php#L116-L121)
 - `Bestand::schrijf` (Max), om het Excel-bestand te maken –
