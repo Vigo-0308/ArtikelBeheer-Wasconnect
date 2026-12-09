@@ -182,12 +182,35 @@ class BtwPrijsTest extends TestCase
     }
 
 
-    // VIGO – Epic 4 (US-4.3): zonder keuze of percentage gebeurt er niks.
+    // VIGO – Epic 4 (US-4.4): eerst oud en nieuw zien; er wordt dan nog
+    // niets opgeslagen.
+    public function test_voorbeeld_toont_oud_en_nieuw(): void
+    {
+        $this->post('/artikelen/prijzen-procent/voorbeeld', [
+            'procent' => '10', 'prijs' => 'inkoop', 'leverancier' => '436',
+        ])
+            ->assertOk()
+            ->assertSee('Prijzen +10%: oud en nieuw')
+            ->assertSeeInOrder(['A1', '10,00', '11,00'])
+            ->assertSeeInOrder(['A2', '12,50', '13,75'])
+            ->assertDontSee('B1')
+            ->assertSee('name="leverancier" value="436"', false);
+
+        $this->assertEquals(10.0, $this->veld('A1', 'Inkoopprijs'));
+    }
+
+
+    // VIGO – Epic 4 (US-4.3, US-4.4): zonder keuze of percentage gebeurt er
+    // niks.
     public function test_procent_zonder_keuze_doet_niks(): void
     {
         $this->post('/artikelen/prijzen-procent', [
             'procent' => '10', 'prijs' => 'beide',
         ])->assertSessionHasErrors('artikelen');
+
+        $this->post('/artikelen/prijzen-procent/voorbeeld', [
+            'procent' => '0', 'prijs' => 'beide', 'leverancier' => '436',
+        ])->assertRedirect('/artikelen')->assertSessionHasErrors('procent');
 
         $this->post('/artikelen/prijzen-procent', [
             'procent' => 'abc', 'prijs' => 'beide', 'leverancier' => '436',
