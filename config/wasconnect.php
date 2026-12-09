@@ -180,20 +180,38 @@ return [
     'btw_verkoop' => 'VH',
 
 
-    // VIGO – Epic 4 (US-4.4): herkomst per leverancier (nl, eu of
-    // buiten-eu) en welke btw-code inkoop daarbij hoort. Dit is een
-    // aanname; laat Wasconnect het bevestigen en controleer de codes in
-    // Exact. De herkomst kan ook in .env, bijvoorbeeld
-    // WASCONNECT_HERKOMST_MTS=eu.
-    'herkomst' => [
-        'MTS' => env('WASCONNECT_HERKOMST_MTS', 'nl'),
-        'Ballyclare' => env('WASCONNECT_HERKOMST_BALLYCLARE', 'buiten-eu'),
-        'Tricorp' => env('WASCONNECT_HERKOMST_TRICORP', 'nl'),
-        'Blaklader' => env('WASCONNECT_HERKOMST_BLAKLADER', 'eu'),
-        'Havep' => env('WASCONNECT_HERKOMST_HAVEP', 'nl'),
-        'Dassy' => env('WASCONNECT_HERKOMST_DASSY', 'eu'),
-        'Bestex' => env('WASCONNECT_HERKOMST_BESTEX', 'nl'),
+    // VIGO – Epic 4 (US-4.1): uit welk land komt elke leverancier?
+    // Landcode zoals NL, BE of GB. Dit is een aanname; laat Wasconnect het
+    // bevestigen. Aanpassen kan ook in .env, bijvoorbeeld
+    // WASCONNECT_LAND_MTS=DE.
+    'landen' => [
+        'MTS' => env('WASCONNECT_LAND_MTS', 'NL'),
+        'Ballyclare' => env('WASCONNECT_LAND_BALLYCLARE', 'GB'),
+        'Tricorp' => env('WASCONNECT_LAND_TRICORP', 'NL'),
+        'Blaklader' => env('WASCONNECT_LAND_BLAKLADER', 'SE'),
+        'Havep' => env('WASCONNECT_LAND_HAVEP', 'NL'),
+        'Dassy' => env('WASCONNECT_LAND_DASSY', 'BE'),
+        'Bestex' => env('WASCONNECT_LAND_BESTEX', 'NL'),
     ],
+
+
+    // VIGO – Epic 4 (US-4.1): landen van de EU (behalve Nederland), met de
+    // naam die we op het scherm laten zien.
+    'eu_landen' => [
+        'AT' => 'Oostenrijk', 'BE' => 'België', 'BG' => 'Bulgarije',
+        'CY' => 'Cyprus', 'CZ' => 'Tsjechië', 'DE' => 'Duitsland',
+        'DK' => 'Denemarken', 'EE' => 'Estland', 'ES' => 'Spanje',
+        'FI' => 'Finland', 'FR' => 'Frankrijk', 'GR' => 'Griekenland',
+        'HR' => 'Kroatië', 'HU' => 'Hongarije', 'IE' => 'Ierland',
+        'IT' => 'Italië', 'LT' => 'Litouwen', 'LU' => 'Luxemburg',
+        'LV' => 'Letland', 'MT' => 'Malta', 'PL' => 'Polen',
+        'PT' => 'Portugal', 'RO' => 'Roemenië', 'SE' => 'Zweden',
+        'SI' => 'Slovenië', 'SK' => 'Slowakije',
+    ],
+
+
+    // VIGO – Epic 4 (US-4.1): btw-code inkoop per herkomst. De codes zijn
+    // een aanname; controleer ze in Exact (Btw-codes).
     'btw_inkoop' => [
         'nl' => 'IH',
         'eu' => 'ICP',

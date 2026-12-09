@@ -42,6 +42,11 @@ Route::post('/artikelen/btw-verkoop', [Artikel::class, 'btwAlles'])
     ->name('artikelen.btw');
 
 
+// VIGO – Epic 4 (US-4.1): per leverancier het land en de btw-code inkoop
+Route::get('/artikelen/leveranciers-landen', [BtwPrijs::class, 'landen'])
+    ->name('artikelen.landen');
+
+
 // VIGO – Epic 4 (US-4.4, US-4.5): btw-code inkoop op herkomst en prijzen
 // procentueel aanpassen
 Route::post('/artikelen/btw-inkoop', [BtwPrijs::class, 'btwInkoop'])
