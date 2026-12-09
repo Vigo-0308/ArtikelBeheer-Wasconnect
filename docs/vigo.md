@@ -177,7 +177,7 @@ Code), kan niemand aanpassen.
 
 ### 4b. De invulvakjes in de tabel
 
-[`resources/views/artikelen.blade.php:241-255`](../resources/views/artikelen.blade.php#L241-L255)
+[`resources/views/artikelen.blade.php:251-265`](../resources/views/artikelen.blade.php#L251-L265)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.2, US-4.3): prijzen en btw-code --}}
@@ -206,7 +206,7 @@ Code), kan niemand aanpassen.
   het eind van dezelfde regel.
 
 De kolomkoppen staan op
-[`resources/views/artikelen.blade.php:159-161`](../resources/views/artikelen.blade.php#L159-L161).
+[`resources/views/artikelen.blade.php:169-171`](../resources/views/artikelen.blade.php#L169-L171).
 
 ### 4c. Opslaan: is het wel een bedrag?
 
@@ -395,24 +395,26 @@ aanpassen. Met dit formulier doe je het in één keer.
 
 ### 6a. Het formulier
 
-[`resources/views/artikelen.blade.php:70-106`](../resources/views/artikelen.blade.php#L70-L106)
+[`resources/views/artikelen.blade.php:70-116`](../resources/views/artikelen.blade.php#L70-L116)
 
 ```blade
-<form id="prijzen-procent" class="panel row" method="post"
+<form id="prijzen-procent" class="panel" method="post"
     action="{{ route('artikelen.procent') }}">
     @csrf
-    <label class="f">Percentage
-        <input type="text" inputmode="decimal" name="procent"
-            placeholder="bijv. 5 of -2,5" value="{{ old('procent') }}">
-    </label>
-    <label class="f">Prijs
-        <select name="prijs">
-            <option value="beide">Inkoop en verkoop</option>
-            <option value="inkoop">Alleen inkoop</option>
-            <option value="verkoop">Alleen verkoop</option>
-        </select>
-    </label>
-    {{-- ... keuzelijst Artikelgroep en Leverancier ... --}}
+    {{-- ... kopje en uitleg ... --}}
+    <div class="row">
+        <label class="f">Percentage
+            <input type="text" inputmode="decimal" name="procent"
+                placeholder="bijv. 5 of -2,5" value="{{ old('procent') }}">
+        </label>
+        <label class="f">Prijs
+            <select name="prijs">
+                <option value="beide">Inkoop en verkoop</option>
+                <option value="inkoop">Alleen inkoop</option>
+                <option value="verkoop">Alleen verkoop</option>
+            </select>
+        </label>
+        {{-- ... keuzelijst Artikelgroep en Leverancier ... --}}
 ```
 
 Je vult in:
@@ -422,6 +424,9 @@ Je vult in:
 2. **Prijs**: inkoop, verkoop of allebei.
 3. **Artikelgroep** en/of **Leverancier** (mag ook "Alle" blijven).
 
+Alle velden staan in een `<div class="row">`. Die class zet ze netjes
+**naast elkaar** op één regel, net als bij het zoekformulier.
+
 De lijst met artikelgroepen komt uit de controller van Dennis, waar jij
 één regel bij hebt gezet
 ([`app/Http/Controllers/ArtikelController.php:96-98`](../app/Http/Controllers/ArtikelController.php#L96-L98)).
@@ -430,7 +435,7 @@ De lijst met artikelgroepen komt uit de controller van Dennis, waar jij
 
 Voor elke regel in de tabel staat nu een vinkje.
 
-[`resources/views/artikelen.blade.php:182-187`](../resources/views/artikelen.blade.php#L182-L187)
+[`resources/views/artikelen.blade.php:192-197`](../resources/views/artikelen.blade.php#L192-L197)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.5): artikel kiezen voor prijs in % --}}
@@ -449,7 +454,7 @@ Voor elke regel in de tabel staat nu een vinkje.
   artikelgroep of leverancier.
 
 De kolomkop met het `%`-teken staat op
-[`resources/views/artikelen.blade.php:155-156`](../resources/views/artikelen.blade.php#L155-L156).
+[`resources/views/artikelen.blade.php:165-166`](../resources/views/artikelen.blade.php#L165-L166).
 
 ### 6c. Rekenen en opslaan
 
@@ -528,7 +533,7 @@ leverancier, per artikelgroep en voor aangevinkte artikelen. Draai ze met
 | Knop "overal VH"             | `resources/views/artikelen.blade.php:46`       |
 | Knop "inkoop op herkomst"    | `resources/views/artikelen.blade.php:54`       |
 | Formulier prijzen in %       | `resources/views/artikelen.blade.php:70`       |
-| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:182`      |
+| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:192`      |
 | Route "overal VH"            | `routes/web.php:40`                            |
 | Routes inkoop en prijzen %   | `routes/web.php:45`                            |
 | `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:162` |
@@ -536,7 +541,7 @@ leverancier, per artikelgroep en voor aangevinkte artikelen. Draai ze met
 | `btwInkoop()`                | `app/Http/Controllers/BtwPrijsController.php:21` |
 | `procent()`                  | `app/Http/Controllers/BtwPrijsController.php:42` |
 | Bewerkbare velden            | `app/Http/Controllers/ArtikelController.php:15`  |
-| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:241`      |
+| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:251`      |
 | Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:112` |
 | Tests                        | `tests/Feature/BtwPrijsTest.php`               |
 

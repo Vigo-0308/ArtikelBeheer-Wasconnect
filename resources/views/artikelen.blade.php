@@ -69,40 +69,50 @@
 
 {{-- VIGO – Epic 4 (US-4.5): prijzen procentueel aanpassen. Vink artikelen
     aan in de tabel en/of kies een artikelgroep of leverancier. --}}
-<form id="prijzen-procent" class="panel row" method="post"
+<form id="prijzen-procent" class="panel" method="post"
     action="{{ route('artikelen.procent') }}">
     @csrf
-    <label class="f">Percentage
-        <input type="text" inputmode="decimal" name="procent"
-            placeholder="bijv. 5 of -2,5" value="{{ old('procent') }}">
-    </label>
-    <label class="f">Prijs
-        <select name="prijs">
-            <option value="beide">Inkoop en verkoop</option>
-            <option value="inkoop">Alleen inkoop</option>
-            <option value="verkoop">Alleen verkoop</option>
-        </select>
-    </label>
-    <label class="f">Artikelgroep
-        <select name="artikelgroep">
-            <option value="">Alle</option>
-            @foreach ($artikelgroepen as $groepNaam)
-                <option value="{{ $groepNaam }}">{{ $groepNaam }}</option>
-            @endforeach
-        </select>
-    </label>
-    <label class="f">Leverancier
-        <select name="leverancier">
-            <option value="">Alle</option>
-            @foreach ($leverancierCodes as $code)
-                <option value="{{ $code }}"
-                >{{ $leveranciers[$code] ?? 'Onbekend' }} ({{ $code }})</option>
-            @endforeach
-        </select>
-    </label>
-    <label class="f">&nbsp;
-        <button type="submit">Prijzen aanpassen in %</button>
-    </label>
+    <div>
+        <h2>Prijzen procentueel aanpassen</h2>
+        <p class="muted">
+            Vink artikelen aan in de tabel en/of kies een artikelgroep of
+            leverancier.
+        </p>
+    </div>
+    <div class="row">
+        <label class="f">Percentage
+            <input type="text" inputmode="decimal" name="procent"
+                placeholder="bijv. 5 of -2,5" value="{{ old('procent') }}">
+        </label>
+        <label class="f">Prijs
+            <select name="prijs">
+                <option value="beide">Inkoop en verkoop</option>
+                <option value="inkoop">Alleen inkoop</option>
+                <option value="verkoop">Alleen verkoop</option>
+            </select>
+        </label>
+        <label class="f">Artikelgroep
+            <select name="artikelgroep">
+                <option value="">Alle</option>
+                @foreach ($artikelgroepen as $groepNaam)
+                    <option value="{{ $groepNaam }}">{{ $groepNaam }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label class="f">Leverancier
+            <select name="leverancier">
+                <option value="">Alle</option>
+                @foreach ($leverancierCodes as $code)
+                    <option value="{{ $code }}">
+                        {{ $leveranciers[$code] ?? 'Onbekend' }} ({{ $code }})
+                    </option>
+                @endforeach
+            </select>
+        </label>
+        <label class="f">&nbsp;
+            <button type="submit">Prijzen aanpassen in %</button>
+        </label>
+    </div>
 </form>
 
 
