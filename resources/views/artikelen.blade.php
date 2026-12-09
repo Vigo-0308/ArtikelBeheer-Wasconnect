@@ -72,16 +72,17 @@
 </div>
 
 
-{{-- VIGO – Epic 4 (US-4.3): prijzen procentueel aanpassen. Vink artikelen
-    aan in de tabel en/of kies een artikelgroep of leverancier. --}}
+{{-- VIGO – Epic 4 (US-4.3, US-4.4): prijzen procentueel aanpassen. Vink
+    artikelen aan in de tabel en/of kies een artikelgroep of leverancier.
+    Je ziet eerst oud en nieuw. --}}
 <form id="prijzen-procent" class="panel" method="post"
-    action="{{ route('artikelen.procent') }}">
+    action="{{ route('artikelen.procent.voorbeeld') }}">
     @csrf
     <div>
         <h2>Prijzen procentueel aanpassen</h2>
         <p class="muted">
             Vink artikelen aan in de tabel en/of kies een artikelgroep of
-            leverancier.
+            leverancier. Je ziet eerst de oude en de nieuwe prijzen.
         </p>
     </div>
     <div class="row">
@@ -115,7 +116,7 @@
             </select>
         </label>
         <label class="f">&nbsp;
-            <button type="submit">Prijzen aanpassen in %</button>
+            <button type="submit">Bekijk oud en nieuw</button>
         </label>
     </div>
 </form>

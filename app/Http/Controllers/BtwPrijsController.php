@@ -12,12 +12,15 @@ use Illuminate\Support\LazyCollection;
 
 class BtwPrijsController extends Controller
 {
-    // VIGO – Epic 4: keuze in het formulier => Exact-velden.
+    // VIGO – Epic 4 (US-4.4): keuze in het formulier => Exact-velden.
     private const PRIJZEN = [
         'inkoop' => ['Inkoopprijs'],
         'verkoop' => ['Verkoopprijs'],
         'beide' => ['Inkoopprijs', 'Verkoopprijs'],
     ];
+
+    // VIGO – Epic 4 (US-4.4): zoveel regels laten we zien bij oud en nieuw.
+    private const VOORBEELD_MAX = 200;
 
 
     // VIGO – Epic 4 (US-4.1): overzicht per leverancier: land, herkomst,
@@ -72,48 +75,126 @@ class BtwPrijsController extends Controller
     }
 
 
-    // VIGO – Epic 4: prijzen met een percentage verhogen of verlagen voor
-    // de gekozen artikelen.
+    // VIGO – Epic 4 (US-4.4): eerst laten zien wat er verandert: per artikel
+    // de oude en de nieuwe prijs. Er wordt nog niets opgeslagen.
+    public function voorbeeld(Request $request)
+    {
+        [$procent, $velden, $artikelen] = $this->invoer($request);
+
+        $rijen = [];
+        $aantal = 0;
+        foreach ($artikelen as $artikel) {
+            $prijzen = $this->nieuwePrijzen($artikel, $velden, $procent);
+            if ($prijzen === []) {
+                continue;
+            }
+            $aantal++;
+            if (count($rijen) < self::VOORBEELD_MAX) {
+                $rijen[] = [
+                    'code' => $artikel->code,
+                    'omschrijving' => $artikel->veld('Omschrijving'),
+                    'prijzen' => $prijzen,
+                ];
+            }
+        }
+
+        return view('prijzen-voorbeeld', [
+            'rijen' => $rijen,
+            'aantal' => $aantal,
+            'velden' => $velden,
+            'procentTekst' => $this->procentTekst($procent),
+            'invoer' => $request->only([
+                'procent', 'prijs', 'artikelgroep', 'leverancier',
+            ]),
+            'ids' => (array) $request->input('artikelen', []),
+        ]);
+    }
+
+
+    // VIGO – Epic 4 (US-4.4): de nieuwe prijzen echt opslaan (knop
+    // Doorvoeren).
     public function procent(Request $request)
+    {
+        [$procent, $velden, $artikelen] = $this->invoer($request);
+
+        $aantal = 0;
+        foreach ($artikelen as $artikel) {
+            $prijzen = $this->nieuwePrijzen($artikel, $velden, $procent);
+            foreach ($prijzen as $veld => $prijs) {
+                $artikel->zet($veld, $prijs['nieuw']);
+            }
+            if ($prijzen !== []) {
+                $artikel->save();
+                $aantal++;
+            }
+        }
+
+        $tekst = $this->procentTekst($procent);
+
+        return redirect()->route('artikelen.index')->with('melding',
+            "Prijzen $tekst aangepast bij $aantal artikelen.");
+    }
+
+
+    // VIGO – Epic 4 (US-4.4): percentage, prijsvelden en gekozen artikelen
+    // uit het formulier. Klopt er iets niet? Dan terug met een melding.
+    private function invoer(Request $request): array
     {
         $procent = Bedrag::lees($request->input('procent', ''));
         $velden = self::PRIJZEN[$request->input('prijs')] ?? null;
         $artikelen = $this->selectie($request);
 
         if ($procent === null || $procent == 0 || $procent <= -100) {
-            return back()->withErrors(['procent' => 'Vul een percentage in, '
+            $this->terug(['procent' => 'Vul een percentage in, '
                 .'bijvoorbeeld 5 of -2,5.']);
         }
         if ($velden === null) {
-            return back()->withErrors(['prijs' => 'Kies welke prijs.']);
+            $this->terug(['prijs' => 'Kies welke prijs.']);
         }
         if ($artikelen === null) {
-            return back()->withErrors(['artikelen' => 'Kies eerst artikelen, '
+            $this->terug(['artikelen' => 'Kies eerst artikelen, '
                 .'een artikelgroep of een leverancier.']);
         }
 
-        $factor = 1 + $procent / 100;
-        $aantal = 0;
-        foreach ($artikelen as $artikel) {
-            $aangepast = false;
-            foreach ($velden as $veld) {
-                $oud = Bedrag::lees($artikel->huidig[$veld] ?? '');
-                if ($oud !== null) {
-                    $artikel->zet($veld, round($oud * $factor, 2));
-                    $aangepast = true;
-                }
-            }
-            if ($aangepast) {
-                $artikel->save();
-                $aantal++;
+        return [$procent, $velden, $artikelen];
+    }
+
+
+    // VIGO – Epic 4 (US-4.4): oude en nieuwe prijs per veld, afgerond op
+    // centen. Een lege prijs slaan we over.
+    private function nieuwePrijzen(
+        Artikel $artikel,
+        array $velden,
+        float $procent,
+    ): array {
+        $prijzen = [];
+        foreach ($velden as $veld) {
+            $oud = Bedrag::lees($artikel->huidig[$veld] ?? '');
+            if ($oud !== null) {
+                $nieuw = round($oud * (1 + $procent / 100), 2);
+                $prijzen[$veld] = ['oud' => $oud, 'nieuw' => $nieuw];
             }
         }
 
-        $teken = $procent > 0 ? '+' : '';
-        $tekst = str_replace('.', ',', (string) $procent);
+        return $prijzen;
+    }
 
-        return back()->with('melding',
-            "Prijzen $teken$tekst% aangepast bij $aantal artikelen.");
+
+    // VIGO – Epic 4 (US-4.4): percentage als tekst: 5 wordt "+5%", -2.5
+    // wordt "-2,5%".
+    private function procentTekst(float $procent): string
+    {
+        $teken = $procent > 0 ? '+' : '';
+
+        return $teken.str_replace('.', ',', (string) $procent).'%';
+    }
+
+
+    // VIGO – Epic 4 (US-4.4): terug naar Artikelen met een foutmelding.
+    private function terug(array $fout): never
+    {
+        abort(redirect()->route('artikelen.index')
+            ->withErrors($fout)->withInput());
     }
 
 

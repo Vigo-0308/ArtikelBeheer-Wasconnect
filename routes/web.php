@@ -52,7 +52,11 @@ Route::post('/artikelen/btw-inkoop', [BtwPrijs::class, 'btwInkoop'])
     ->name('artikelen.btw-inkoop');
 
 
-// VIGO – Epic 4: prijzen procentueel aanpassen
+// VIGO – Epic 4 (US-4.4): prijzen in %: eerst oud en nieuw bekijken, dan
+// doorvoeren
+Route::post('/artikelen/prijzen-procent/voorbeeld', [
+    BtwPrijs::class, 'voorbeeld',
+])->name('artikelen.procent.voorbeeld');
 Route::post('/artikelen/prijzen-procent', [BtwPrijs::class, 'procent'])
     ->name('artikelen.procent');
 
