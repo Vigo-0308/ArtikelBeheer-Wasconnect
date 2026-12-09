@@ -23,6 +23,7 @@
         'omschrijving' => 'omschrijving', 'btw' => 'btw-code',
         'btw_inkoop' => 'btw inkoop',
         'leverancier' => 'leverancier', 'gewijzigd' => 'gewijzigd',
+        'leeg' => 'met lege velden',
     ];
 @endphp
 <div class="panel">
@@ -143,6 +144,19 @@
                 <option value="{{ $waarde }}"
                     @selected(request('toon', 'alle') === $waarde)
                 >{{ $label }}</option>
+            @endforeach
+        </select>
+    </label>
+    {{-- VIGO – Epic 4 (US-4.5): filter op een leeg veld --}}
+    <label class="f">Leeg veld
+        <select name="leeg">
+            <option value="">Niet filteren</option>
+            <option value="*" @selected(request('leeg') === '*')>
+                Een of meer lege velden
+            </option>
+            @foreach ($legeVelden as $veld)
+                <option value="{{ $veld }}"
+                    @selected(request('leeg') === $veld)>{{ $veld }}</option>
             @endforeach
         </select>
     </label>
@@ -290,6 +304,13 @@
                             <span class="chip ok">In orde</span>
                         @endforelse
                     </div>
+                    {{-- VIGO – Epic 4 (US-4.5): welke velden leeg zijn, als
+                        je op lege velden filtert --}}
+                    @if (request('leeg') && $artikel->leeg)
+                        <div class="sub">
+                            Leeg: {{ implode(', ', $artikel->leeg) }}
+                        </div>
+                    @endif
                 </td>
                 <td>
                     <form id="{{ $formulier }}" method="post"

@@ -174,4 +174,15 @@ class ArtikelControle
 
         return $this->herkomst($naam)['btw'];
     }
+
+
+    // VIGO – Epic 4 (US-4.5): welke velden uit 'lege_velden' zijn leeg bij
+    // dit artikel? Alleen velden die ook in het bestand staan ($kolommen).
+    public function legeVelden(array $rij, array $kolommen): array
+    {
+        $velden = array_intersect($this->config['lege_velden'], $kolommen);
+
+        return array_values(array_filter($velden,
+            fn ($veld) => trim((string) ($rij[$veld] ?? '')) === ''));
+    }
 }

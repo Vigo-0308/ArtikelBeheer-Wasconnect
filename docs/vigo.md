@@ -94,7 +94,7 @@ vinden.
 Op het scherm Artikelen staat een knop met het aantal foute artikelen
 erachter.
 
-[`resources/views/artikelen.blade.php:46-52`](../resources/views/artikelen.blade.php#L46-L52)
+[`resources/views/artikelen.blade.php:47-53`](../resources/views/artikelen.blade.php#L47-L53)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.2): btw-code verkoop overal VH --}}
@@ -123,7 +123,7 @@ Route::post('/artikelen/btw-verkoop', [Artikel::class, 'btwAlles'])
 
 En die route roept deze functie aan:
 
-[`app/Http/Controllers/ArtikelController.php:163-179`](../app/Http/Controllers/ArtikelController.php#L163-L179)
+[`app/Http/Controllers/ArtikelController.php:181-197`](../app/Http/Controllers/ArtikelController.php#L181-L197)
 
 ```php
 // VIGO – Epic 4 (US-4.2): btw-code verkoop overal op VH zetten.
@@ -184,7 +184,7 @@ Code), kan niemand aanpassen.
 
 ### 4b. De invulvakjes in de tabel
 
-[`resources/views/artikelen.blade.php:261-280`](../resources/views/artikelen.blade.php#L261-L280)
+[`resources/views/artikelen.blade.php:275-294`](../resources/views/artikelen.blade.php#L275-L294)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.2): prijzen en btw-codes --}}
@@ -220,14 +220,14 @@ Code), kan niemand aanpassen.
   btw-code inkoop ("Btw ink").
 
 De kolomkoppen staan op
-[`resources/views/artikelen.blade.php:179-181`](../resources/views/artikelen.blade.php#L179-L181).
+[`resources/views/artikelen.blade.php:193-195`](../resources/views/artikelen.blade.php#L193-L195).
 
 ### 4c. Opslaan: is het wel een bedrag?
 
 Als je op **Opslaan** drukt, komt alles binnen in `update`. Jouw stukje
 controleert de prijzen en de btw-codes.
 
-[`app/Http/Controllers/ArtikelController.php:113-123`](../app/Http/Controllers/ArtikelController.php#L113-L123)
+[`app/Http/Controllers/ArtikelController.php:131-141`](../app/Http/Controllers/ArtikelController.php#L131-L141)
 
 ```php
 // VIGO – Epic 4 (US-4.2): prijs is een bedrag, btw in hoofdletters
@@ -330,7 +330,7 @@ Je geeft de naam van een leverancier, en je krijgt drie dingen terug:
 ### 5c. Het overzicht: leveranciers en landen
 
 Op het scherm Artikelen staat de knop **Leveranciers en landen**
-([`resources/views/artikelen.blade.php:67-70`](../resources/views/artikelen.blade.php#L67-L70)).
+([`resources/views/artikelen.blade.php:68-71`](../resources/views/artikelen.blade.php#L68-L71)).
 Die brengt je naar deze route:
 
 [`routes/web.php:45-47`](../routes/web.php#L45-L47)
@@ -445,12 +445,12 @@ if ($herkomst['btw'] !== ''
 - Het woord `'btw_inkoop'` zorgt dat het filter **Toon → Btw-code
   inkoop** deze artikelen vindt, en dat het getal "btw inkoop" bovenaan
   klopt. Daarvoor staat `'btw_inkoop'` ook in de lijstjes van Dennis
-  ([`app/Http/Controllers/ArtikelController.php:47`](../app/Http/Controllers/ArtikelController.php#L47)
-  en [regel 78-79](../app/Http/Controllers/ArtikelController.php#L78-L79)).
+  ([`app/Http/Controllers/ArtikelController.php:51`](../app/Http/Controllers/ArtikelController.php#L51)
+  en [regel 92-93](../app/Http/Controllers/ArtikelController.php#L92-L93)).
 
 ### 6c. Eén knop: btw-code inkoop op herkomst
 
-[`resources/views/artikelen.blade.php:54-60`](../resources/views/artikelen.blade.php#L54-L60)
+[`resources/views/artikelen.blade.php:55-61`](../resources/views/artikelen.blade.php#L55-L61)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.2): btw-code inkoop op het land --}}
@@ -525,7 +525,7 @@ manieren, en je mag ze ook samen gebruiken:
 
 ### 7a. Het formulier
 
-[`resources/views/artikelen.blade.php:75-122`](../resources/views/artikelen.blade.php#L75-L122)
+[`resources/views/artikelen.blade.php:76-123`](../resources/views/artikelen.blade.php#L76-L123)
 
 ```blade
 <form id="prijzen-procent" class="panel" method="post"
@@ -557,13 +557,13 @@ Alle velden staan in een `<div class="row">`. Die class zet ze netjes
 
 De lijst met artikelgroepen komt uit de controller van Dennis, waar jij
 één regel bij hebt gezet
-([`app/Http/Controllers/ArtikelController.php:97-99`](../app/Http/Controllers/ArtikelController.php#L97-L99)).
+([`app/Http/Controllers/ArtikelController.php:111-113`](../app/Http/Controllers/ArtikelController.php#L111-L113)).
 
 ### 7b. Artikelen aanvinken
 
 Voor elke regel in de tabel staat een vinkje.
 
-[`resources/views/artikelen.blade.php:202-207`](../resources/views/artikelen.blade.php#L202-L207)
+[`resources/views/artikelen.blade.php:216-221`](../resources/views/artikelen.blade.php#L216-L221)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.3): artikel kiezen voor prijs in % --}}
@@ -586,8 +586,8 @@ Voor elke regel in de tabel staat een vinkje.
 Bovenaan de kolom staat één extra vinkje. Klik je erop, dan gaan alle
 vinkjes op deze pagina aan (of weer uit).
 
-[`resources/views/artikelen.blade.php:171-176`](../resources/views/artikelen.blade.php#L171-L176)
-en [`resources/views/artikelen.blade.php:318-324`](../resources/views/artikelen.blade.php#L318-L324)
+[`resources/views/artikelen.blade.php:185-190`](../resources/views/artikelen.blade.php#L185-L190)
+en [`resources/views/artikelen.blade.php:339-345`](../resources/views/artikelen.blade.php#L339-L345)
 
 ```blade
 <script>
@@ -814,14 +814,129 @@ het scherm Artikelen een blauw streepje ("gewijzigd"), en op het scherm
 
 ---
 
-## 9. Testen
+## 9. Lege velden vinden (US-4.5)
+
+Soms ontbreekt er iets bij een artikel: geen inkoopprijs, geen btw-code
+of geen eenheid. Met het filter **Leeg veld** zie je meteen welke
+artikelen dat zijn, zodat je ze kunt aanvullen.
+
+### 9a. Op welke velden kun je filteren?
+
+[`config/wasconnect.php:222-228`](../config/wasconnect.php#L222-L228)
+
+```php
+'lege_velden' => [
+    'Inkoopprijs', 'Verkoopprijs', 'Btw-code inkoop', 'Btw-code: Verkoop',
+    'Eenheid', 'Artikelgroep', 'Leveranciercode',
+    'Artikelcode leverancier',
+],
+```
+
+Wil de klant op een ander veld filteren? Dan zet je het in dit lijstje.
+Staat een veld niet in het geïmporteerde bestand, dan laten we het weg.
+Anders zou elk artikel dat veld "leeg" hebben.
+
+### 9b. Het hulpje: welke velden zijn leeg?
+
+[`app/Services/ArtikelControle.php:179-187`](../app/Services/ArtikelControle.php#L179-L187)
+
+```php
+public function legeVelden(array $rij, array $kolommen): array
+{
+    $velden = array_intersect($this->config['lege_velden'], $kolommen);
+
+    return array_values(array_filter($velden,
+        fn ($veld) => trim((string) ($rij[$veld] ?? '')) === ''));
+}
+```
+
+1. `array_intersect` houdt alleen de velden over die in het lijstje
+   **én** in het bestand staan.
+2. `array_filter` houdt daarvan alleen de velden over die leeg zijn.
+   `trim` haalt eerst spaties weg, zodat een vakje met alleen een spatie
+   ook als leeg telt.
+
+Bij een artikel zonder verkoopprijs en zonder btw-code inkoop krijg je
+dus `['Verkoopprijs', 'Btw-code inkoop']`.
+
+### 9c. Filteren op het scherm Artikelen
+
+Je stuk zit in de controller van Dennis. Eerst onthouden we per artikel
+welke velden leeg zijn:
+
+[`app/Http/Controllers/ArtikelController.php:31-37`](../app/Http/Controllers/ArtikelController.php#L31-L37)
+
+```php
+// VIGO – Epic 4 (US-4.5): kolommen van het bestand, voor lege velden
+$kolommen = $this->import()->kolommen;
+// ...
+    // VIGO – Epic 4 (US-4.5): welke velden zijn leeg?
+    $a->leeg = $controle->legeVelden($a->huidig, $kolommen);
+```
+
+Daarna het filter zelf:
+
+[`app/Http/Controllers/ArtikelController.php:81-87`](../app/Http/Controllers/ArtikelController.php#L81-L87)
+
+```php
+// VIGO – Epic 4 (US-4.5): filter op een leeg veld ('*' = een of
+// meer lege velden)
+$lege = $leeg === '*'
+    ? $a->leeg : array_intersect([$leeg], $a->leeg);
+if ($leeg !== '' && $lege === []) {
+    return false;
+}
+```
+
+- Kies je **Een of meer lege velden** (`*`), dan blijven alle artikelen
+  over waar iets leeg is.
+- Kies je één veld, zoals `Inkoopprijs`, dan blijven alleen de artikelen
+  over waar **dat** veld leeg is.
+- `return false` betekent: dit artikel laten we niet zien.
+
+Bovenaan telt het getal **met lege velden** hoeveel artikelen ergens een
+gat hebben
+([`app/Http/Controllers/ArtikelController.php:55-56`](../app/Http/Controllers/ArtikelController.php#L55-L56)).
+De lijst met velden voor de keuzelijst staat op
+[`app/Http/Controllers/ArtikelController.php:114-117`](../app/Http/Controllers/ArtikelController.php#L114-L117).
+
+### 9d. De keuzelijst en de melding
+
+[`resources/views/artikelen.blade.php:150-162`](../resources/views/artikelen.blade.php#L150-L162)
+
+```blade
+{{-- VIGO – Epic 4 (US-4.5): filter op een leeg veld --}}
+<label class="f">Leeg veld
+    <select name="leeg">
+        <option value="">Niet filteren</option>
+        <option value="*" @selected(request('leeg') === '*')>
+            Een of meer lege velden
+        </option>
+        @foreach ($legeVelden as $veld)
+            <option value="{{ $veld }}"
+                @selected(request('leeg') === $veld)>{{ $veld }}</option>
+        @endforeach
+    </select>
+</label>
+```
+
+Filter je op lege velden, dan staat bij elk artikel onder de meldingen
+welke velden leeg zijn, bijvoorbeeld "Leeg: Verkoopprijs, Btw-code
+inkoop"
+([`resources/views/artikelen.blade.php:307-313`](../resources/views/artikelen.blade.php#L307-L313)).
+Vul het vakje in de tabel in en druk op **Opslaan**.
+
+---
+
+## 10. Testen
 
 Alles van Epic 4 wordt getest in
 [`tests/Feature/BtwPrijsTest.php`](../tests/Feature/BtwPrijsTest.php):
 het overzicht van leveranciers en landen, foute btw-code inkoop zien, de
 knop "op herkomst", en prijzen in % per
 leverancier, per artikelgroep, voor allebei samen en voor aangevinkte
-artikelen, en het scherm met oud en nieuw. Draai ze met
+artikelen, het scherm met oud en nieuw en het filter op lege velden.
+Draai ze met
 `php artisan test`.
 
 ---
@@ -836,20 +951,20 @@ artikelen, en het scherm met oud en nieuw. Draai ze met
 | Controle btw-code inkoop     | `app/Services/ArtikelControle.php:91`          |
 | Hulpje `herkomst()`          | `app/Services/ArtikelControle.php:148`         |
 | Hulpje `btwInkoop()`         | `app/Services/ArtikelControle.php:168`         |
-| Knop "overal VH"             | `resources/views/artikelen.blade.php:46`       |
-| Knop "inkoop op herkomst"    | `resources/views/artikelen.blade.php:54`       |
-| Formulier prijzen in %       | `resources/views/artikelen.blade.php:75`       |
-| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:202`      |
-| Vinkje "alles"               | `resources/views/artikelen.blade.php:171`      |
-| Script "alles aanvinken"     | `resources/views/artikelen.blade.php:318`      |
-| Knop "leveranciers en landen" | `resources/views/artikelen.blade.php:67`      |
+| Knop "overal VH"             | `resources/views/artikelen.blade.php:47`       |
+| Knop "inkoop op herkomst"    | `resources/views/artikelen.blade.php:55`       |
+| Formulier prijzen in %       | `resources/views/artikelen.blade.php:76`       |
+| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:216`      |
+| Vinkje "alles"               | `resources/views/artikelen.blade.php:185`      |
+| Script "alles aanvinken"     | `resources/views/artikelen.blade.php:339`      |
+| Knop "leveranciers en landen" | `resources/views/artikelen.blade.php:68`      |
 | Scherm leveranciers en landen | `resources/views/leveranciers-landen.blade.php` |
 | Route "overal VH"            | `routes/web.php:40`                            |
 | Route leveranciers en landen | `routes/web.php:45`                            |
 | Route btw inkoop             | `routes/web.php:50`                            |
 | Route prijzen in %           | `routes/web.php:55`                            |
-| `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:163` |
-| Artikelgroepen om te kiezen  | `app/Http/Controllers/ArtikelController.php:97`  |
+| `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:181` |
+| Artikelgroepen om te kiezen  | `app/Http/Controllers/ArtikelController.php:111`  |
 | `landen()`                   | `app/Http/Controllers/BtwPrijsController.php:26` |
 | `btwInkoop()`                | `app/Http/Controllers/BtwPrijsController.php:57` |
 | `voorbeeld()`                | `app/Http/Controllers/BtwPrijsController.php:78` |
@@ -857,9 +972,13 @@ artikelen, en het scherm met oud en nieuw. Draai ze met
 | `invoer()` en `nieuwePrijzen()` | `app/Http/Controllers/BtwPrijsController.php:139` |
 | `selectie()`                 | `app/Http/Controllers/BtwPrijsController.php:201` |
 | Bewerkbare velden            | `app/Http/Controllers/ArtikelController.php:15`  |
-| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:261`      |
-| Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:113` |
+| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:275`      |
+| Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:131` |
 | Scherm oud en nieuw          | `resources/views/prijzen-voorbeeld.blade.php`  |
+| Lijst lege velden            | `config/wasconnect.php:222`                    |
+| Hulpje `legeVelden()`        | `app/Services/ArtikelControle.php:179`         |
+| Filter lege velden           | `app/Http/Controllers/ArtikelController.php:81`  |
+| Keuzelijst "Leeg veld"       | `resources/views/artikelen.blade.php:150`      |
 | Tests                        | `tests/Feature/BtwPrijsTest.php`               |
 
 ## Hulpjes van anderen die je gebruikt

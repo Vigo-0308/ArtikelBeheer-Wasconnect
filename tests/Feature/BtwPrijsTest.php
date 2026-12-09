@@ -218,4 +218,25 @@ class BtwPrijsTest extends TestCase
 
         $this->assertEquals(10.0, $this->veld('A1', 'Inkoopprijs'));
     }
+
+
+    // VIGO – Epic 4 (US-4.5): filteren op een leeg veld, of op een of meer
+    // lege velden. A2 heeft geen btw-code inkoop en geen verkoopprijs.
+    public function test_filter_op_lege_velden(): void
+    {
+        $this->get('/artikelen?leeg=Verkoopprijs')
+            ->assertOk()
+            ->assertSee('Kies A2')
+            ->assertDontSee('Kies A1')
+            ->assertSee('Leeg: Verkoopprijs, Btw-code inkoop');
+
+        $this->get('/artikelen?leeg=*')
+            ->assertSee('Kies A2')
+            ->assertDontSee('Kies B1');
+
+        // Eenheid staat niet in dit bestand, dus ook niet in het filter.
+        $this->get('/artikelen')
+            ->assertSee('<option value="Inkoopprijs"', false)
+            ->assertDontSee('<option value="Eenheid"', false);
+    }
 }
