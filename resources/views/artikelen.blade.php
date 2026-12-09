@@ -72,7 +72,7 @@
 </div>
 
 
-{{-- VIGO – Epic 4 (US-4.5): prijzen procentueel aanpassen. Vink artikelen
+{{-- VIGO – Epic 4 (US-4.3): prijzen procentueel aanpassen. Vink artikelen
     aan in de tabel en/of kies een artikelgroep of leverancier. --}}
 <form id="prijzen-procent" class="panel" method="post"
     action="{{ route('artikelen.procent') }}">
@@ -167,8 +167,12 @@
     <table>
         <thead>
             <tr>
-                {{-- VIGO – Epic 4 (US-4.5): aanvinken voor prijzen in % --}}
-                <th><span class="muted">%</span></th>
+                {{-- VIGO – Epic 4 (US-4.3): vinkje om alles op deze pagina
+                    te kiezen --}}
+                <th>
+                    <input type="checkbox" onclick="kiesAlles(this)"
+                        aria-label="Alles op deze pagina kiezen">
+                </th>
                 <th>Code</th><th>Omschrijving</th><th>Leverancier</th>
                 <th>Artikelgroep</th>
                 {{-- VIGO – Epic 4: prijzen en btw --}}
@@ -194,7 +198,7 @@
                 $voorstelUrl = route('artikelen.voorstel', $artikel);
             @endphp
             <tr @class(['changed' => $artikel->isGewijzigd()])>
-                {{-- VIGO – Epic 4 (US-4.5): artikel kiezen voor prijs in % --}}
+                {{-- VIGO – Epic 4 (US-4.3): artikel kiezen voor prijs in % --}}
                 <td>
                     <input type="checkbox" form="prijzen-procent"
                         name="artikelen[]" value="{{ $artikel->id }}"
@@ -308,4 +312,13 @@
 
 {{-- DENNIS – Epic 2: bladeren --}}
 @include('partials.pager', ['pagina' => $artikelen, 'wat' => 'artikelen'])
+
+
+{{-- VIGO – Epic 4 (US-4.3): alle vinkjes op deze pagina aan of uit --}}
+<script>
+    function kiesAlles(vak) {
+        document.querySelectorAll('input[name="artikelen[]"]')
+            .forEach((vinkje) => { vinkje.checked = vak.checked; });
+    }
+</script>
 @endsection

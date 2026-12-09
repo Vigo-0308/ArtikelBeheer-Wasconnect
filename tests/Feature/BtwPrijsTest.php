@@ -119,7 +119,7 @@ class BtwPrijsTest extends TestCase
     }
 
 
-    // VIGO – Epic 4 (US-4.5): +10% voor één leverancier, beide prijzen.
+    // VIGO – Epic 4 (US-4.3): +10% voor één leverancier, beide prijzen.
     public function test_procent_per_leverancier(): void
     {
         $this->post('/artikelen/prijzen-procent', [
@@ -136,7 +136,7 @@ class BtwPrijsTest extends TestCase
     }
 
 
-    // VIGO – Epic 4 (US-4.5): -2,5% op verkoop voor een artikelgroep.
+    // VIGO – Epic 4 (US-4.3): -2,5% op verkoop voor een artikelgroep.
     public function test_procent_per_artikelgroep(): void
     {
         $this->post('/artikelen/prijzen-procent', [
@@ -151,7 +151,7 @@ class BtwPrijsTest extends TestCase
     }
 
 
-    // VIGO – Epic 4 (US-4.5): alleen de aangevinkte artikelen.
+    // VIGO – Epic 4 (US-4.3): alleen de aangevinkte artikelen.
     public function test_procent_voor_gekozen_artikelen(): void
     {
         $b1 = Artikel::where('code', 'B1')->first();
@@ -166,7 +166,23 @@ class BtwPrijsTest extends TestCase
     }
 
 
-    // VIGO – Epic 4 (US-4.5): zonder keuze of percentage gebeurt er niks.
+    // VIGO – Epic 4 (US-4.3): artikelgroep én leverancier samen: alleen
+    // artikelen die bij allebei horen.
+    public function test_procent_artikelgroep_en_leverancier(): void
+    {
+        $this->post('/artikelen/prijzen-procent', [
+            'procent' => '10', 'prijs' => 'inkoop',
+            'artikelgroep' => 'PBM', 'leverancier' => '436',
+        ])->assertSessionHas('melding',
+            'Prijzen +10% aangepast bij 1 artikelen.');
+
+        $this->assertEquals(11.0, $this->veld('A1', 'Inkoopprijs'));
+        $this->assertEquals(100.0, $this->veld('B1', 'Inkoopprijs'));
+        $this->assertSame('12,50', $this->veld('A2', 'Inkoopprijs'));
+    }
+
+
+    // VIGO – Epic 4 (US-4.3): zonder keuze of percentage gebeurt er niks.
     public function test_procent_zonder_keuze_doet_niks(): void
     {
         $this->post('/artikelen/prijzen-procent', [

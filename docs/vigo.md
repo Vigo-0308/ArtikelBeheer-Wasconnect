@@ -184,7 +184,7 @@ Code), kan niemand aanpassen.
 
 ### 4b. De invulvakjes in de tabel
 
-[`resources/views/artikelen.blade.php:256-275`](../resources/views/artikelen.blade.php#L256-L275)
+[`resources/views/artikelen.blade.php:260-279`](../resources/views/artikelen.blade.php#L260-L279)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.2): prijzen en btw-codes --}}
@@ -220,7 +220,7 @@ Code), kan niemand aanpassen.
   btw-code inkoop ("Btw ink").
 
 De kolomkoppen staan op
-[`resources/views/artikelen.blade.php:174-176`](../resources/views/artikelen.blade.php#L174-L176).
+[`resources/views/artikelen.blade.php:178-180`](../resources/views/artikelen.blade.php#L178-L180).
 
 ### 4c. Opslaan: is het wel een bedrag?
 
@@ -343,7 +343,7 @@ Route::get('/artikelen/leveranciers-landen', [BtwPrijs::class, 'landen'])
 
 De functie `landen` maakt het lijstje:
 
-[`app/Http/Controllers/BtwPrijsController.php:21-49`](../app/Http/Controllers/BtwPrijsController.php#L21-L49)
+[`app/Http/Controllers/BtwPrijsController.php:23-51`](../app/Http/Controllers/BtwPrijsController.php#L23-L51)
 
 ```php
 foreach ($this->import()->artikelen()->cursor() as $artikel) {
@@ -477,7 +477,7 @@ Route::post('/artikelen/btw-inkoop', [BtwPrijs::class, 'btwInkoop'])
 
 Die gaat naar jouw eigen controller, `BtwPrijsController`:
 
-[`app/Http/Controllers/BtwPrijsController.php:52-70`](../app/Http/Controllers/BtwPrijsController.php#L52-L70)
+[`app/Http/Controllers/BtwPrijsController.php:54-72`](../app/Http/Controllers/BtwPrijsController.php#L54-L72)
 
 ```php
 public function btwInkoop()
@@ -513,10 +513,15 @@ lees je in hoofdstuk 4.
 
 ---
 
-## 7. Prijzen procentueel aanpassen
+## 7. Kiezen welke prijzen je aanpast (US-4.3)
 
 Stel: Tricorp wordt 5% duurder. Dan wil je niet 1000 prijzen met de hand
-aanpassen. Met dit formulier doe je het in één keer.
+aanpassen. Eerst kies je **welke** artikelen het zijn. Dat kan op drie
+manieren, en je mag ze ook samen gebruiken:
+
+1. losse artikelen **aanvinken** in de tabel;
+2. een **artikelgroep** kiezen;
+3. een **leverancier** kiezen.
 
 ### 7a. Het formulier
 
@@ -544,10 +549,8 @@ aanpassen. Met dit formulier doe je het in één keer.
 
 Je vult in:
 
-1. **Percentage**: `5` maakt alles 5% duurder, `-2,5` maakt het 2,5%
-   goedkoper.
-2. **Prijs**: inkoop, verkoop of allebei.
-3. **Artikelgroep** en/of **Leverancier** (mag ook "Alle" blijven).
+1. **Percentage** en **Prijs**: daarover gaat hoofdstuk 8.
+2. **Artikelgroep** en/of **Leverancier** (mag ook "Alle" blijven).
 
 Alle velden staan in een `<div class="row">`. Die class zet ze netjes
 **naast elkaar** op één regel, net als bij het zoekformulier.
@@ -558,12 +561,12 @@ De lijst met artikelgroepen komt uit de controller van Dennis, waar jij
 
 ### 7b. Artikelen aanvinken
 
-Voor elke regel in de tabel staat nu een vinkje.
+Voor elke regel in de tabel staat een vinkje.
 
-[`resources/views/artikelen.blade.php:197-202`](../resources/views/artikelen.blade.php#L197-L202)
+[`resources/views/artikelen.blade.php:201-206`](../resources/views/artikelen.blade.php#L201-L206)
 
 ```blade
-{{-- VIGO – Epic 4 (US-4.5): artikel kiezen voor prijs in % --}}
+{{-- VIGO – Epic 4 (US-4.3): artikel kiezen voor prijs in % --}}
 <td>
     <input type="checkbox" form="prijzen-procent"
         name="artikelen[]" value="{{ $artikel->id }}"
@@ -578,16 +581,79 @@ Voor elke regel in de tabel staat nu een vinkje.
 - Vinkjes werken per pagina (50 artikelen). Wil je meer? Kies dan een
   artikelgroep of leverancier.
 
-De kolomkop met het `%`-teken staat op
-[`resources/views/artikelen.blade.php:170-171`](../resources/views/artikelen.blade.php#L170-L171).
+### 7c. Alles op deze pagina aanvinken
 
-### 7c. Rekenen en opslaan
+Bovenaan de kolom staat één extra vinkje. Klik je erop, dan gaan alle
+vinkjes op deze pagina aan (of weer uit).
+
+[`resources/views/artikelen.blade.php:170-175`](../resources/views/artikelen.blade.php#L170-L175)
+en [`resources/views/artikelen.blade.php:317-323`](../resources/views/artikelen.blade.php#L317-L323)
+
+```blade
+<script>
+    function kiesAlles(vak) {
+        document.querySelectorAll('input[name="artikelen[]"]')
+            .forEach((vinkje) => { vinkje.checked = vak.checked; });
+    }
+</script>
+```
+
+Dit is een klein stukje JavaScript. Het zoekt alle vinkjes met de naam
+`artikelen[]` en zet ze op hetzelfde als het vinkje bovenaan
+(`vak.checked`).
+
+### 7d. Wie is er gekozen?
+
+De controller rekent uit welke artikelen bij jouw keuze horen.
+
+[`app/Http/Controllers/BtwPrijsController.php:120-146`](../app/Http/Controllers/BtwPrijsController.php#L120-L146)
+
+```php
+private function selectie(Request $request): ?LazyCollection
+{
+    $ids = array_map('intval', (array) $request->input('artikelen', []));
+    $leverancier = trim((string) $request->input('leverancier', ''));
+    $groep = trim((string) $request->input('artikelgroep', ''));
+    if ($ids === [] && $leverancier === '' && $groep === '') {
+        return null;
+    }
+
+    $query = $this->import()->artikelen()->orderBy('id');
+    if ($ids !== []) {
+        $query->whereIn('id', $ids);
+    }
+
+    $past = function (Artikel $a) use ($leverancier, $groep): bool {
+        $levGoed = $leverancier === ''
+            || $a->veld('Leveranciercode') === $leverancier;
+        $groepGoed = $groep === '' || $a->veld('Artikelgroep') === $groep;
+
+        return $levGoed && $groepGoed;
+    };
+
+    return $query->cursor()->filter($past);
+}
+```
+
+1. Pak de aangevinkte nummers, de leverancier en de artikelgroep.
+2. Niets gekozen? Dan `null` (niks). Zo pas je nooit per ongeluk
+   **alle** 20.000 prijzen aan.
+3. Zijn er vinkjes? Dan alleen die artikelen (`whereIn`).
+4. `$past` kijkt per artikel of het bij de leverancier **én** de
+   artikelgroep hoort. Heb je iets niet gekozen, dan telt het als goed.
+
+Voorbeeld: kies je groep "PBM" en leverancier Tricorp, dan krijg je alleen
+de PBM-artikelen van Tricorp.
+
+---
+
+## 8. Prijzen met een percentage aanpassen
 
 Het formulier gaat naar de route `artikelen.procent`
 ([`routes/web.php:55-57`](../routes/web.php#L55-L57)), en die roept
 `procent` aan:
 
-[`app/Http/Controllers/BtwPrijsController.php:73-128`](../app/Http/Controllers/BtwPrijsController.php#L73-L128)
+[`app/Http/Controllers/BtwPrijsController.php:75-117`](../app/Http/Controllers/BtwPrijsController.php#L75-L117)
 
 Eerst controleren we of alles goed is ingevuld:
 
@@ -599,7 +665,7 @@ if ($procent === null || $procent == 0 || $procent <= -100) {
 if ($velden === null) {
     return back()->withErrors(['prijs' => 'Kies welke prijs.']);
 }
-if ($ids === [] && $leverancier === '' && $groep === '') {
+if ($artikelen === null) {
     return back()->withErrors(['artikelen' => 'Kies eerst artikelen, '
         .'een artikelgroep of een leverancier.']);
 }
@@ -607,8 +673,7 @@ if ($ids === [] && $leverancier === '' && $groep === '') {
 
 - Geen getal, 0, of -100% of minder? Dan een melding. (-100% zou alle
   prijzen 0 maken, dat wil niemand.)
-- Niets gekozen? Dan ook een melding. Zo pas je nooit per ongeluk
-  **alle** 20.000 prijzen aan.
+- Niets gekozen (`selectie` gaf `null`)? Dan ook een melding.
 
 Dan het rekenwerk:
 
@@ -632,21 +697,21 @@ foreach ($velden as $veld) {
 
 Welke velden horen bij "inkoop", "verkoop" en "beide", staat bovenaan in
 `PRIJZEN`
-([`app/Http/Controllers/BtwPrijsController.php:13-18`](../app/Http/Controllers/BtwPrijsController.php#L13-L18)).
+([`app/Http/Controllers/BtwPrijsController.php:15-20`](../app/Http/Controllers/BtwPrijsController.php#L15-L20)).
 
-Kies je artikelen **én** een leverancier, dan moet een artikel aan
-allebei voldoen. Aan het eind krijg je een groen briefje, bijvoorbeeld:
-"Prijzen +5% aangepast bij 1000 artikelen."
+Aan het eind krijg je een groen briefje, bijvoorbeeld: "Prijzen +5%
+aangepast bij 1000 artikelen."
 
 ---
 
-## 8. Testen
+## 9. Testen
 
 Alles van Epic 4 wordt getest in
 [`tests/Feature/BtwPrijsTest.php`](../tests/Feature/BtwPrijsTest.php):
 het overzicht van leveranciers en landen, foute btw-code inkoop zien, de
 knop "op herkomst", en prijzen in % per
-leverancier, per artikelgroep en voor aangevinkte artikelen. Draai ze met
+leverancier, per artikelgroep, voor allebei samen en voor aangevinkte
+artikelen. Draai ze met
 `php artisan test`.
 
 ---
@@ -664,7 +729,9 @@ leverancier, per artikelgroep en voor aangevinkte artikelen. Draai ze met
 | Knop "overal VH"             | `resources/views/artikelen.blade.php:46`       |
 | Knop "inkoop op herkomst"    | `resources/views/artikelen.blade.php:54`       |
 | Formulier prijzen in %       | `resources/views/artikelen.blade.php:75`       |
-| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:197`      |
+| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:201`      |
+| Vinkje "alles"               | `resources/views/artikelen.blade.php:170`      |
+| Script "alles aanvinken"     | `resources/views/artikelen.blade.php:317`      |
 | Knop "leveranciers en landen" | `resources/views/artikelen.blade.php:67`      |
 | Scherm leveranciers en landen | `resources/views/leveranciers-landen.blade.php` |
 | Route "overal VH"            | `routes/web.php:40`                            |
@@ -672,12 +739,13 @@ leverancier, per artikelgroep en voor aangevinkte artikelen. Draai ze met
 | Route btw inkoop             | `routes/web.php:50`                            |
 | Route prijzen in %           | `routes/web.php:55`                            |
 | `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:163` |
-| Artikelgroepen voor %        | `app/Http/Controllers/ArtikelController.php:97`  |
-| `landen()`                   | `app/Http/Controllers/BtwPrijsController.php:21` |
-| `btwInkoop()`                | `app/Http/Controllers/BtwPrijsController.php:52` |
-| `procent()`                  | `app/Http/Controllers/BtwPrijsController.php:73` |
+| Artikelgroepen om te kiezen  | `app/Http/Controllers/ArtikelController.php:97`  |
+| `landen()`                   | `app/Http/Controllers/BtwPrijsController.php:23` |
+| `btwInkoop()`                | `app/Http/Controllers/BtwPrijsController.php:54` |
+| `procent()`                  | `app/Http/Controllers/BtwPrijsController.php:75` |
+| `selectie()`                 | `app/Http/Controllers/BtwPrijsController.php:120` |
 | Bewerkbare velden            | `app/Http/Controllers/ArtikelController.php:15`  |
-| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:256`      |
+| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:260`      |
 | Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:113` |
 | Tests                        | `tests/Feature/BtwPrijsTest.php`               |
 

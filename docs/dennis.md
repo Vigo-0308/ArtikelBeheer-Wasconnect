@@ -202,7 +202,7 @@ Het voorstel is **alleen ter info**. Exact kan de artikelgroep niet via
 een import wijzigen, dus er is geen knop om het over te nemen. De
 medewerker ziet het voorstel en past de groep zelf in Exact aan:
 
-[`resources/views/artikelen.blade.php:246-254`](../resources/views/artikelen.blade.php#L246-L254)
+[`resources/views/artikelen.blade.php:250-258`](../resources/views/artikelen.blade.php#L250-L258)
 
 ```blade
 <td>
@@ -330,7 +330,7 @@ zie je per kolom wie wat gemaakt heeft:
 
 Een stukje uit de omschrijvingskolom:
 
-[`resources/views/artikelen.blade.php:213-215`](../resources/views/artikelen.blade.php#L213-L215)
+[`resources/views/artikelen.blade.php:217-219`](../resources/views/artikelen.blade.php#L217-L219)
 
 ```blade
 <span @class(['over60' => $lengte > $max])>

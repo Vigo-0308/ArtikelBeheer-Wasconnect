@@ -94,7 +94,7 @@ class ArtikelController extends Controller
             'leverancierCodes' => $alle->map->veld('Leveranciercode')
                 ->filter()->unique()->sort()->values(),
             'max' => config('wasconnect.max_omschrijving'),
-            // VIGO – Epic 4 (US-4.5): artikelgroepen voor "prijzen in %"
+            // VIGO – Epic 4 (US-4.3): artikelgroepen om uit te kiezen
             'artikelgroepen' => $alle->map->veld('Artikelgroep')
                 ->filter()->unique()->sort()->values(),
         ]);
