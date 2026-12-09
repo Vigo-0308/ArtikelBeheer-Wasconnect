@@ -106,18 +106,31 @@ class PrijslijstKoppeling
                 // Geen artikel, of alleen artikelen die al aan een eerdere
                 // regel (bijv. andere maat) hangen.
                 yield $this->uitkomst(
-                    $sleutel, null, null, $inkoop, $advies, $ids !== []
-                );
+                    $sleutel, null, null, $inkoop, $advies, $ids !== [],
+                    $regel[$instelling['eenheid'] ?? ''] ?? null,
+                    $regel[$instelling['factor'] ?? ''] ?? null,
+                    $regel[$instelling['verkoopeenheid'] ?? ''] ?? null
+                ) + ['bron' => $regel['_regelnummer'] ?? null];
 
                 continue;
             }
             foreach ($nieuw as $id) {
                 $gekoppeld[$id] = true;
                 yield $this->uitkomst(
-                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false
-                );
+                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false,
+                    $regel[$instelling['eenheid'] ?? ''] ?? null,
+                    $regel[$instelling['factor'] ?? ''] ?? null,
+                    $regel[$instelling['verkoopeenheid'] ?? ''] ?? null
+                ) + ['bron' => $regel['_regelnummer'] ?? null];
             }
         }
+
+        if ($leverancier !== '') {
+            yield from $this->ontbrekendeArtikelen(
+                $artikelen, array_keys($gekoppeld)
+            );
+        }
+
     }
 
 
@@ -172,16 +185,27 @@ class PrijslijstKoppeling
                 : $r['tekst'];
             if (! isset($beste[$nr])) {
                 yield $this->uitkomst(
-                    $sleutel, null, null, $inkoop, $advies, false
-                );
+                    $sleutel, null, null, $inkoop, $advies, false,
+                    $r['regel'][$instelling['eenheid'] ?? ''] ?? null,
+                    $r['regel'][$instelling['factor'] ?? ''] ?? null,
+                    $r['regel'][$instelling['verkoopeenheid'] ?? ''] ?? null
+                ) + ['bron' => $r['regel']['_regelnummer'] ?? null];
 
                 continue;
             }
             foreach ($beste[$nr] as $id) {
                 yield $this->uitkomst(
-                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false
-                );
+                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false,
+                    $r['regel'][$instelling['eenheid'] ?? ''] ?? null,
+                    $r['regel'][$instelling['factor'] ?? ''] ?? null,
+                    $r['regel'][$instelling['verkoopeenheid'] ?? ''] ?? null
+                ) + ['bron' => $r['regel']['_regelnummer'] ?? null];
             }
+        }
+        if (($instelling['leverancier'] ?? '') !== '') {
+            yield from $this->ontbrekendeArtikelen(
+                $artikelen, array_merge(...array_values($beste ?: [[]]))
+            );
         }
     }
 
@@ -279,16 +303,27 @@ class PrijslijstKoppeling
             }
             if (! isset($beste[$nr])) {
                 yield $this->uitkomst(
-                    $sleutel, null, null, $inkoop, $advies, false
-                );
+                    $sleutel, null, null, $inkoop, $advies, false,
+                    $regel[$instelling['eenheid'] ?? ''] ?? null,
+                    $regel[$instelling['factor'] ?? ''] ?? null,
+                    $regel[$instelling['verkoopeenheid'] ?? ''] ?? null
+                ) + ['bron' => $regel['_regelnummer'] ?? null];
 
                 continue;
             }
             foreach ($beste[$nr] as $id) {
                 yield $this->uitkomst(
-                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false
-                );
+                    $sleutel, $id, $artikelen[$id], $inkoop, $advies, false,
+                    $regel[$instelling['eenheid'] ?? ''] ?? null,
+                    $regel[$instelling['factor'] ?? ''] ?? null,
+                    $regel[$instelling['verkoopeenheid'] ?? ''] ?? null
+                ) + ['bron' => $regel['_regelnummer'] ?? null];
             }
+        }
+        if (($instelling['leverancier'] ?? '') !== '') {
+            yield from $this->ontbrekendeArtikelen(
+                $artikelen, array_merge(...array_values($beste ?: [[]]))
+            );
         }
     }
 
@@ -382,6 +417,9 @@ class PrijslijstKoppeling
         ?float $inkoop,
         ?float $advies,
         bool $dubbel,
+        mixed $eenheidLijst = null,
+        mixed $factorLijst = null,
+        mixed $verkoopEenheidLijst = null,
     ): array {
         $wijktAf = fn (?float $prijs, string $veld) => $rij !== null
             && $prijs !== null
@@ -399,7 +437,84 @@ class PrijslijstKoppeling
             'advies_lijst' => $advies,
             'inkoop_wijkt_af' => $wijktAf($inkoop, 'Inkoopprijs'),
             'advies_wijkt_af' => $wijktAf($advies, 'Verkoopprijs'),
+            'eenheid_lijst' => self::eenhedenTekst(
+                $eenheidLijst, $factorLijst, $verkoopEenheidLijst
+            ),
+            'eenheid_nu' => self::eenhedenTekst(
+                $rij['Inkoopeenheid'] ?? '',
+                $rij['Inkoopeenheidsfactor'] ?? '',
+                $rij['Eenheid'] ?? ''
+            ),
+            'eenheid_wijkt_af' => $rij !== null
+                && self::eenhedenWijktAf(
+                    $rij, $eenheidLijst, $factorLijst, $verkoopEenheidLijst
+                ),
         ];
+    }
+
+
+    // TIM – Epic 3: artikelen van een leverancier die niet in de lijst staan.
+    private function ontbrekendeArtikelen(
+        array $artikelen,
+        array $gekoppeld,
+    ): \Generator {
+        $gekoppeld = array_fill_keys($gekoppeld, true);
+        foreach ($artikelen as $id => $rij) {
+            if (! isset($gekoppeld[$id])) {
+                yield $this->uitkomst(
+                    'Niet in leveranciersbestand', $id, $rij,
+                    null, null, false
+                ) + ['ontbreekt_in_lijst' => true];
+            }
+        }
+    }
+
+
+    // TIM – Epic 3: vergelijk de drie velden voor de eenheden.
+    private static function eenhedenWijktAf(
+        array $rij,
+        mixed $inkoop,
+        mixed $factor,
+        mixed $verkoop,
+    ): bool {
+        $verschilt = fn ($a, $b) => trim((string) $a) !== ''
+            && mb_strtolower(trim((string) $a))
+                !== mb_strtolower(trim((string) $b));
+        if ($verschilt($inkoop, $rij['Inkoopeenheid'] ?? '')) {
+            return true;
+        }
+        if ($verschilt($verkoop, $rij['Eenheid'] ?? '')) {
+            return true;
+        }
+        if (trim((string) $factor) !== '') {
+            $lijstFactor = Bedrag::lees($factor);
+            $exactFactor = Bedrag::lees(
+                $rij['Inkoopeenheidsfactor'] ?? ''
+            ) ?? 1.0;
+
+            return $lijstFactor === null
+                || ! Bedrag::gelijk($lijstFactor, $exactFactor);
+        }
+
+        return false;
+    }
+
+
+    // TIM – Epic 3: toon inkoopeenheid, factor en verkoopeenheid.
+    private static function eenhedenTekst(
+        mixed $inkoop,
+        mixed $factor,
+        mixed $verkoop,
+    ): string {
+        $tekst = trim((string) $inkoop);
+        if (trim((string) $factor) !== '') {
+            $tekst .= ' (factor '.trim((string) $factor).')';
+        }
+        if (trim((string) $verkoop) !== '') {
+            $tekst .= ' → '.trim((string) $verkoop);
+        }
+
+        return $tekst;
     }
 
 

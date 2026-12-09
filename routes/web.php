@@ -44,10 +44,14 @@ Route::post('/artikelen/btw-verkoop', [Artikel::class, 'btwAlles'])
 // TIM – Epic 3 (US-3.1 t/m 3.4): prijslijsten van leveranciers
 Route::prefix('prijslijst')->name('prijslijst.')->group(function () {
     Route::get('/', [Prijslijst::class, 'index'])->name('index');
+    Route::get('/nieuw', [Prijslijst::class, 'nieuweProducten'])
+        ->name('nieuwe');
     Route::post('/', [Prijslijst::class, 'store'])->name('store');
     Route::delete('/', [Prijslijst::class, 'destroy'])->name('destroy');
     Route::post('/instellen', [Prijslijst::class, 'instellen'])
         ->name('instellen');
     Route::post('/overnemen', [Prijslijst::class, 'overnemen'])
         ->name('overnemen');
+    Route::post('/aanmaken', [Prijslijst::class, 'aanmaken'])
+        ->name('aanmaken');
 });

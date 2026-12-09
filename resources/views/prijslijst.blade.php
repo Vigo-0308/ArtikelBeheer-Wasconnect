@@ -20,6 +20,8 @@
     </p>
 </div>
 
+@include('partials.prijslijst-tabs')
+
 
 {{-- MAX – Epic 3: meerdere prijslijsten tegelijk uploaden --}}
 <form class="drop" id="upload" method="post"
@@ -124,6 +126,8 @@
         $filters = [
             'verschillen' => 'Prijsverschillen', 'gelijk' => 'Gelijk',
             'niet-gevonden' => 'Niet gevonden', 'alle' => 'Alle regels',
+            'eenheid' => 'Eenheidsafwijkingen',
+            'ontbreekt' => 'Ontbreekt bij leverancier',
         ];
         $leveranciers = config('wasconnect.leveranciers', []);
         $velden = \App\Http\Controllers\PrijslijstController::VELDEN;
@@ -136,6 +140,9 @@
             ],
             default => [],
         };
+        $extraKolommen['eenheid'] = 'Inkoopeenheid uit';
+        $extraKolommen['factor'] = 'Omrekenfactor uit';
+        $extraKolommen['verkoopeenheid'] = 'Verkoopeenheid uit';
         $prijsKolommen = [
             'inkoop' => 'Inkoopprijs uit', 'advies' => 'Adviesprijs uit',
         ];
@@ -195,7 +202,10 @@
                     @endforeach
                 </select>
             </label>
-            @foreach (['maat', 'kleur', 'kleurnr', 'product'] as $veldnaam)
+            @foreach ([
+                'maat', 'kleur', 'kleurnr', 'product', 'eenheid', 'factor',
+                'verkoopeenheid',
+            ] as $veldnaam)
                 @if (isset($extraKolommen[$veldnaam]))
                     <label class="f">{{ $extraKolommen[$veldnaam] }}
                         <select name="{{ $veldnaam }}">
@@ -262,6 +272,14 @@
                 <b>{{ $getal($c['niet_gevonden']) }}</b>
                 <span>niet gevonden</span>
             </div>
+            <div class="stat">
+                <b>{{ $getal($c['eenheid_afwijkingen']) }}</b>
+                <span>eenheidsafwijkingen</span>
+            </div>
+            <div class="stat">
+                <b>{{ $getal($c['ontbreekt_in_lijst']) }}</b>
+                <span>ontbreekt in leveranciersbestand</span>
+            </div>
             @if ($c['al_gekoppeld'] ?? 0)
                 <div class="stat">
                     <b>{{ $getal($c['al_gekoppeld']) }}</b>
@@ -296,6 +314,7 @@
                     <tr>
                         <th></th><th>Sleutel</th><th>Code</th>
                         <th>Omschrijving</th>
+                        <th>Inkoopeenheid</th>
                         <th class="num">Inkoop nu</th>
                         <th class="num">Inkoop lijst</th>
                         <th class="num">Verkoop nu</th>
@@ -321,6 +340,41 @@
                         <td class="mono">{{ $regel['sleutel'] }}</td>
                         <td class="mono">{{ $regel['code'] }}</td>
                         <td>{{ $regel['omschrijving'] }}</td>
+                        <td>
+                            @if ($regel['eenheid_wijkt_af'])
+                                <span class="chip warn">
+                                    {{ $regel['eenheid_nu'] ?: 'leeg' }} →
+                                    {{ $regel['eenheid_lijst'] }}
+                                </span>
+                                @if (isset($regel['bron']))
+                                    @if (($inst['leverancier'] ?? '') === '')
+                                        @if ($leveranciers)
+                                            <select name="leverancier" required>
+                                                <option value="">Kies leverancier</option>
+                                                @foreach ($leveranciers as $levCode => $levNaam)
+                                                    <option value="{{ $levCode }}">
+                                                        {{ $levNaam }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        @else
+                                            <input name="leverancier"
+                                                placeholder="Leverancierscode"
+                                                aria-label="Leverancierscode"
+                                                required maxlength="50">
+                                        @endif
+                                    @endif
+                                    <button class="small" type="submit"
+                                        name="bron" value="{{ $regel['bron'] }}"
+                                        formnovalidate
+                                        formaction="{{ route('prijslijst.aanmaken') }}">
+                                        Nieuw artikel maken
+                                    </button>
+                                @endif
+                            @else
+                                {{ $regel['eenheid_nu'] }}
+                            @endif
+                        </td>
                         <td class="num">{{ $bedrag($regel['inkoop_nu']) }}</td>
                         <td @class(['num', 'vet' => $regel['inkoop_wijkt_af']])
                         >{{ $bedrag($regel['inkoop_lijst']) }}</td>
@@ -328,12 +382,41 @@
                         <td @class(['num', 'vet' => $regel['advies_wijkt_af']])
                         >{{ $bedrag($regel['advies_lijst']) }}</td>
                         <td>
-                            @if (! $gekoppeld && ($regel['dubbel'] ?? false))
+                            @if ($regel['ontbreekt_in_lijst'] ?? false)
+                                <span class="chip warn">
+                                    Ontbreekt in leveranciersbestand
+                                </span>
+                            @elseif (! $gekoppeld && ($regel['dubbel'] ?? false))
                                 <span class="chip info">
                                     Artikel al gekoppeld
                                 </span>
                             @elseif (! $gekoppeld)
                                 <span class="chip info">Niet in Exact</span>
+                                @if (isset($regel['bron']))
+                                    @if (($inst['leverancier'] ?? '') === '')
+                                        @if ($leveranciers)
+                                            <select name="leverancier" required>
+                                                <option value="">Kies leverancier</option>
+                                                @foreach ($leveranciers as $levCode => $levNaam)
+                                                    <option value="{{ $levCode }}">
+                                                        {{ $levNaam }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        @else
+                                            <input name="leverancier"
+                                                placeholder="Leverancierscode"
+                                                aria-label="Leverancierscode"
+                                                required maxlength="50">
+                                        @endif
+                                    @endif
+                                    <button class="small" type="submit"
+                                        name="bron" value="{{ $regel['bron'] }}"
+                                        formnovalidate
+                                        formaction="{{ route('prijslijst.aanmaken') }}">
+                                        Artikel aanmaken
+                                    </button>
+                                @endif
                             @elseif ($wijktAf)
                                 <span class="chip warn">Prijs wijkt af</span>
                             @else
@@ -343,7 +426,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" class="empty">
+                        <td colspan="10" class="empty">
                             Geen regels met dit filter.
                         </td>
                     </tr>
