@@ -5,12 +5,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Artikel;
 use App\Services\Bedrag;
 use Illuminate\Http\Request;
+use Illuminate\Support\LazyCollection;
 
 class BtwPrijsController extends Controller
 {
-    // VIGO – Epic 4 (US-4.5): keuze in het formulier => Exact-velden.
+    // VIGO – Epic 4: keuze in het formulier => Exact-velden.
     private const PRIJZEN = [
         'inkoop' => ['Inkoopprijs'],
         'verkoop' => ['Verkoopprijs'],
@@ -70,15 +72,13 @@ class BtwPrijsController extends Controller
     }
 
 
-    // VIGO – Epic 4 (US-4.5): prijzen met een percentage verhogen of
-    // verlagen voor gekozen artikelen, een artikelgroep en/of leverancier.
+    // VIGO – Epic 4: prijzen met een percentage verhogen of verlagen voor
+    // de gekozen artikelen.
     public function procent(Request $request)
     {
         $procent = Bedrag::lees($request->input('procent', ''));
         $velden = self::PRIJZEN[$request->input('prijs')] ?? null;
-        $ids = array_map('intval', (array) $request->input('artikelen', []));
-        $leverancier = trim((string) $request->input('leverancier', ''));
-        $groep = trim((string) $request->input('artikelgroep', ''));
+        $artikelen = $this->selectie($request);
 
         if ($procent === null || $procent == 0 || $procent <= -100) {
             return back()->withErrors(['procent' => 'Vul een percentage in, '
@@ -87,25 +87,14 @@ class BtwPrijsController extends Controller
         if ($velden === null) {
             return back()->withErrors(['prijs' => 'Kies welke prijs.']);
         }
-        if ($ids === [] && $leverancier === '' && $groep === '') {
+        if ($artikelen === null) {
             return back()->withErrors(['artikelen' => 'Kies eerst artikelen, '
                 .'een artikelgroep of een leverancier.']);
         }
 
-        $query = $this->import()->artikelen();
-        if ($ids !== []) {
-            $query->whereIn('id', $ids);
-        }
         $factor = 1 + $procent / 100;
         $aantal = 0;
-        foreach ($query->cursor() as $artikel) {
-            if ($leverancier !== ''
-                && $artikel->veld('Leveranciercode') !== $leverancier) {
-                continue;
-            }
-            if ($groep !== '' && $artikel->veld('Artikelgroep') !== $groep) {
-                continue;
-            }
+        foreach ($artikelen as $artikel) {
             $aangepast = false;
             foreach ($velden as $veld) {
                 $oud = Bedrag::lees($artikel->huidig[$veld] ?? '');
@@ -125,5 +114,34 @@ class BtwPrijsController extends Controller
 
         return back()->with('melding',
             "Prijzen $teken$tekst% aangepast bij $aantal artikelen.");
+    }
+
+
+    // VIGO – Epic 4 (US-4.3): de artikelen die de medewerker koos. Vinkjes,
+    // artikelgroep en leverancier mogen samen; een artikel moet dan aan
+    // alles voldoen. Niets gekozen? Dan null.
+    private function selectie(Request $request): ?LazyCollection
+    {
+        $ids = array_map('intval', (array) $request->input('artikelen', []));
+        $leverancier = trim((string) $request->input('leverancier', ''));
+        $groep = trim((string) $request->input('artikelgroep', ''));
+        if ($ids === [] && $leverancier === '' && $groep === '') {
+            return null;
+        }
+
+        $query = $this->import()->artikelen()->orderBy('id');
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        }
+
+        $past = function (Artikel $a) use ($leverancier, $groep): bool {
+            $levGoed = $leverancier === ''
+                || $a->veld('Leveranciercode') === $leverancier;
+            $groepGoed = $groep === '' || $a->veld('Artikelgroep') === $groep;
+
+            return $levGoed && $groepGoed;
+        };
+
+        return $query->cursor()->filter($past);
     }
 }
