@@ -43,6 +43,7 @@ class ArtikelController extends Controller
             'meldingen' => $alle->filter(fn ($a) => $onderdelen($a))->count(),
             'omschrijving' => $tel('omschrijving'),
             'btw' => $tel('btw'),
+            'btw_inkoop' => $tel('btw_inkoop'),
             'leverancier' => $tel('leverancier'),
             'artikelgroep' => $tel('artikelgroep'),
             'gewijzigd' => $alle->filter->isGewijzigd()->count(),
@@ -73,8 +74,8 @@ class ArtikelController extends Controller
             return match ($toon) {
                 'meldingen' => $onderdelen($a) !== [],
                 'gewijzigd' => $a->isGewijzigd(),
-                'omschrijving', 'btw', 'leverancier', 'artikelgroep'
-                    => in_array($toon, $onderdelen($a), true),
+                'omschrijving', 'btw', 'btw_inkoop', 'leverancier',
+                'artikelgroep' => in_array($toon, $onderdelen($a), true),
                 default => true,
             };
         })->values();
@@ -92,6 +93,9 @@ class ArtikelController extends Controller
             'leverancierCodes' => $alle->map->veld('Leveranciercode')
                 ->filter()->unique()->sort()->values(),
             'max' => config('wasconnect.max_omschrijving'),
+            // VIGO – Epic 4 (US-4.5): artikelgroepen voor "prijzen in %"
+            'artikelgroepen' => $alle->map->veld('Artikelgroep')
+                ->filter()->unique()->sort()->values(),
         ]);
     }
 

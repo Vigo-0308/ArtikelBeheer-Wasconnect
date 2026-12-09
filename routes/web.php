@@ -3,6 +3,7 @@
 // MAX – basis: routes van Artikelbeheer Wasconnect.
 
 use App\Http\Controllers\ArtikelController as Artikel;
+use App\Http\Controllers\BtwPrijsController as BtwPrijs;
 use App\Http\Controllers\ExportController as Export;
 use App\Http\Controllers\ImportController as Import;
 use App\Http\Controllers\PrijslijstController as Prijslijst;
@@ -39,6 +40,14 @@ Route::get('/artikelen/onbekende-leveranciers', [
 // VIGO – Epic 4 (US-4.3): btw-code verkoop overal op VH zetten
 Route::post('/artikelen/btw-verkoop', [Artikel::class, 'btwAlles'])
     ->name('artikelen.btw');
+
+
+// VIGO – Epic 4 (US-4.4, US-4.5): btw-code inkoop op herkomst en prijzen
+// procentueel aanpassen
+Route::post('/artikelen/btw-inkoop', [BtwPrijs::class, 'btwInkoop'])
+    ->name('artikelen.btw-inkoop');
+Route::post('/artikelen/prijzen-procent', [BtwPrijs::class, 'procent'])
+    ->name('artikelen.procent');
 
 
 // TIM – Epic 3 (US-3.1 t/m 3.4): prijslijsten van leveranciers

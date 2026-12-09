@@ -1,0 +1,151 @@
+<?php
+
+// VIGO – Epic 4: btw-code inkoop op herkomst en prijzen procentueel
+// aanpassen.
+
+namespace Tests\Feature;
+
+use App\Models\Artikel;
+use App\Models\Import;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class BtwPrijsTest extends TestCase
+{
+    use RefreshDatabase;
+
+
+    // VIGO – Epic 4: Tricorp (nl) en Dassy (eu), plus één onbekende
+    // leverancier.
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'wasconnect.leveranciers' => ['436' => 'Tricorp', '500' => 'Dassy'],
+            'wasconnect.herkomst' => ['Tricorp' => 'nl', 'Dassy' => 'eu'],
+            'wasconnect.btw_inkoop' => [
+                'nl' => 'IH', 'eu' => 'ICP', 'buiten-eu' => 'IMP',
+            ],
+        ]);
+
+        $import = Import::create([
+            'bestandsnaam' => 'exact.xlsx',
+            'kolommen' => [
+                'Code', 'Leveranciercode', 'Artikelgroep', 'Btw-code inkoop',
+                'Inkoopprijs', 'Verkoopprijs',
+            ],
+        ]);
+        $artikelen = [
+            ['A1', '436', 'PBM', 'IH', 10.0, 20.0],
+            ['A2', '436', 'Werkschoenen', '', '12,50', ''],
+            ['B1', '500', 'PBM', 'IH', 100.0, 150.0],
+            ['C1', '999', 'PBM', 'XX', 1.0, 2.0],
+        ];
+        foreach ($artikelen as [$code, $lev, $groep, $btw, $in, $uit]) {
+            $rij = [
+                'Code' => $code, 'Leveranciercode' => $lev,
+                'Artikelgroep' => $groep, 'Btw-code inkoop' => $btw,
+                'Inkoopprijs' => $in, 'Verkoopprijs' => $uit,
+            ];
+            Artikel::create([
+                'import_id' => $import->id, 'code' => $code,
+                'origineel' => $rij, 'huidig' => $rij,
+            ]);
+        }
+    }
+
+
+    // VIGO – Epic 4: kort hulpje om één veld van een artikel te lezen.
+    private function veld(string $code, string $veld): mixed
+    {
+        return Artikel::where('code', $code)->first()->huidig[$veld];
+    }
+
+
+    // VIGO – Epic 4 (US-4.4): foute btw-code inkoop geeft een melding.
+    public function test_scherm_toont_foute_btw_inkoop(): void
+    {
+        $this->get('/artikelen')
+            ->assertOk()
+            ->assertSee('Btw-code inkoop is leeg, moet IH')
+            ->assertSee('Btw-code inkoop is IH, moet ICP')
+            ->assertSee('Btw-code inkoop op herkomst (2)');
+    }
+
+
+    // VIGO – Epic 4 (US-4.4): knop zet de code op basis van herkomst;
+    // onbekende herkomst blijft zoals hij is.
+    public function test_btw_inkoop_op_herkomst(): void
+    {
+        $this->post('/artikelen/btw-inkoop')
+            ->assertSessionHas('melding',
+                'Btw-code inkoop aangepast op herkomst bij 2 artikelen.');
+
+        $this->assertSame('IH', $this->veld('A1', 'Btw-code inkoop'));
+        $this->assertSame('IH', $this->veld('A2', 'Btw-code inkoop'));
+        $this->assertSame('ICP', $this->veld('B1', 'Btw-code inkoop'));
+        $this->assertSame('XX', $this->veld('C1', 'Btw-code inkoop'));
+    }
+
+
+    // VIGO – Epic 4 (US-4.5): +10% voor één leverancier, beide prijzen.
+    public function test_procent_per_leverancier(): void
+    {
+        $this->post('/artikelen/prijzen-procent', [
+            'procent' => '10', 'prijs' => 'beide', 'leverancier' => '436',
+        ])->assertSessionHas('melding',
+            'Prijzen +10% aangepast bij 2 artikelen.');
+
+        $this->assertEquals(11.0, $this->veld('A1', 'Inkoopprijs'));
+        $this->assertEquals(22.0, $this->veld('A1', 'Verkoopprijs'));
+        $this->assertEquals(13.75, $this->veld('A2', 'Inkoopprijs'));
+        // Lege verkoopprijs blijft leeg.
+        $this->assertSame('', $this->veld('A2', 'Verkoopprijs'));
+        $this->assertEquals(100.0, $this->veld('B1', 'Inkoopprijs'));
+    }
+
+
+    // VIGO – Epic 4 (US-4.5): -2,5% op verkoop voor een artikelgroep.
+    public function test_procent_per_artikelgroep(): void
+    {
+        $this->post('/artikelen/prijzen-procent', [
+            'procent' => '-2,5', 'prijs' => 'verkoop',
+            'artikelgroep' => 'PBM',
+        ])->assertSessionHas('melding',
+            'Prijzen -2,5% aangepast bij 3 artikelen.');
+
+        $this->assertEquals(19.5, $this->veld('A1', 'Verkoopprijs'));
+        $this->assertEquals(10.0, $this->veld('A1', 'Inkoopprijs'));
+        $this->assertEquals(146.25, $this->veld('B1', 'Verkoopprijs'));
+    }
+
+
+    // VIGO – Epic 4 (US-4.5): alleen de aangevinkte artikelen.
+    public function test_procent_voor_gekozen_artikelen(): void
+    {
+        $b1 = Artikel::where('code', 'B1')->first();
+
+        $this->post('/artikelen/prijzen-procent', [
+            'procent' => '5', 'prijs' => 'inkoop',
+            'artikelen' => [$b1->id],
+        ]);
+
+        $this->assertEquals(105.0, $this->veld('B1', 'Inkoopprijs'));
+        $this->assertEquals(10.0, $this->veld('A1', 'Inkoopprijs'));
+    }
+
+
+    // VIGO – Epic 4 (US-4.5): zonder keuze of percentage gebeurt er niks.
+    public function test_procent_zonder_keuze_doet_niks(): void
+    {
+        $this->post('/artikelen/prijzen-procent', [
+            'procent' => '10', 'prijs' => 'beide',
+        ])->assertSessionHasErrors('artikelen');
+
+        $this->post('/artikelen/prijzen-procent', [
+            'procent' => 'abc', 'prijs' => 'beide', 'leverancier' => '436',
+        ])->assertSessionHasErrors('procent');
+
+        $this->assertEquals(10.0, $this->veld('A1', 'Inkoopprijs'));
+    }
+}

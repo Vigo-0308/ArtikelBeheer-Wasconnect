@@ -178,4 +178,25 @@ return [
 
     // VIGO – Epic 4 (US-4.3): btw-code verkoop moet altijd VH zijn
     'btw_verkoop' => 'VH',
+
+
+    // VIGO – Epic 4 (US-4.4): herkomst per leverancier (nl, eu of
+    // buiten-eu) en welke btw-code inkoop daarbij hoort. Dit is een
+    // aanname; laat Wasconnect het bevestigen en controleer de codes in
+    // Exact. De herkomst kan ook in .env, bijvoorbeeld
+    // WASCONNECT_HERKOMST_MTS=eu.
+    'herkomst' => [
+        'MTS' => env('WASCONNECT_HERKOMST_MTS', 'nl'),
+        'Ballyclare' => env('WASCONNECT_HERKOMST_BALLYCLARE', 'buiten-eu'),
+        'Tricorp' => env('WASCONNECT_HERKOMST_TRICORP', 'nl'),
+        'Blaklader' => env('WASCONNECT_HERKOMST_BLAKLADER', 'eu'),
+        'Havep' => env('WASCONNECT_HERKOMST_HAVEP', 'nl'),
+        'Dassy' => env('WASCONNECT_HERKOMST_DASSY', 'eu'),
+        'Bestex' => env('WASCONNECT_HERKOMST_BESTEX', 'nl'),
+    ],
+    'btw_inkoop' => [
+        'nl' => 'IH',
+        'eu' => 'ICP',
+        'buiten-eu' => 'IMP',
+    ],
 ];
