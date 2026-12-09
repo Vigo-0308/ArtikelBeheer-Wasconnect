@@ -1,7 +1,7 @@
 <?php
 
 // DENNIS – Epic 2: toetst één artikel (rij uit Exact) aan de spelregels.
-// Aangevuld door Tim (Epic 3: leverancier) en Vigo (Epic 4: btw-code).
+// Aangevuld door Tim (Epic 3: leverancier) en Vigo (Epic 4: btw-codes).
 
 namespace App\Services;
 
@@ -88,6 +88,15 @@ class ArtikelControle
             );
         }
 
+        // VIGO – Epic 4 (US-4.4): btw-code inkoop past bij de herkomst
+        $inkoop = $this->btwInkoop($rij);
+        $btwInkoop = $tekst('Btw-code inkoop');
+        if ($inkoop !== '' && strtoupper($btwInkoop) !== $inkoop) {
+            $meldingen[] = $this->melding('fout', 'btw_inkoop',
+                'Btw-code inkoop is '.($btwInkoop ?: 'leeg')
+                .", moet $inkoop");
+        }
+
         return [
             'meldingen' => $meldingen,
             'voorstel' => $voorstel['tekst'],
@@ -130,5 +139,17 @@ class ArtikelControle
         string $tekst,
     ): array {
         return compact('soort', 'onderdeel', 'tekst');
+    }
+
+
+    // VIGO – Epic 4 (US-4.4): welke btw-code inkoop hoort bij de herkomst
+    // van de leverancier? Leeg als we de herkomst niet weten.
+    public function btwInkoop(array $rij): string
+    {
+        $code = trim((string) ($rij['Leveranciercode'] ?? ''));
+        $naam = $this->config['leveranciers'][$code] ?? '';
+        $herkomst = $this->config['herkomst'][$naam] ?? '';
+
+        return $this->config['btw_inkoop'][$herkomst] ?? '';
     }
 }

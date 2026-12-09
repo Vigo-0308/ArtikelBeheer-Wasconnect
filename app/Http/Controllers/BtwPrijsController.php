@@ -1,0 +1,98 @@
+<?php
+
+// VIGO – Epic 4: btw-code inkoop op herkomst zetten en prijzen procentueel
+// aanpassen.
+
+namespace App\Http\Controllers;
+
+use App\Services\Bedrag;
+use Illuminate\Http\Request;
+
+class BtwPrijsController extends Controller
+{
+    // VIGO – Epic 4 (US-4.5): keuze in het formulier => Exact-velden.
+    private const PRIJZEN = [
+        'inkoop' => ['Inkoopprijs'],
+        'verkoop' => ['Verkoopprijs'],
+        'beide' => ['Inkoopprijs', 'Verkoopprijs'],
+    ];
+
+
+    // VIGO – Epic 4 (US-4.4): btw-code inkoop overal laten passen bij de
+    // herkomst van de leverancier.
+    public function btwInkoop()
+    {
+        $controle = $this->controle();
+        $aantal = 0;
+        foreach ($this->import()->artikelen()->cursor() as $artikel) {
+            $moet = $controle->btwInkoop($artikel->huidig);
+            $nu = strtoupper($artikel->veld('Btw-code inkoop'));
+            if ($moet !== '' && $nu !== $moet) {
+                $artikel->zet('Btw-code inkoop', $moet);
+                $artikel->save();
+                $aantal++;
+            }
+        }
+
+        return back()->with('melding',
+            "Btw-code inkoop aangepast op herkomst bij $aantal artikelen.");
+    }
+
+
+    // VIGO – Epic 4 (US-4.5): prijzen met een percentage verhogen of
+    // verlagen voor gekozen artikelen, een artikelgroep en/of leverancier.
+    public function procent(Request $request)
+    {
+        $procent = Bedrag::lees($request->input('procent', ''));
+        $velden = self::PRIJZEN[$request->input('prijs')] ?? null;
+        $ids = array_map('intval', (array) $request->input('artikelen', []));
+        $leverancier = trim((string) $request->input('leverancier', ''));
+        $groep = trim((string) $request->input('artikelgroep', ''));
+
+        if ($procent === null || $procent == 0 || $procent <= -100) {
+            return back()->withErrors(['procent' => 'Vul een percentage in, '
+                .'bijvoorbeeld 5 of -2,5.']);
+        }
+        if ($velden === null) {
+            return back()->withErrors(['prijs' => 'Kies welke prijs.']);
+        }
+        if ($ids === [] && $leverancier === '' && $groep === '') {
+            return back()->withErrors(['artikelen' => 'Kies eerst artikelen, '
+                .'een artikelgroep of een leverancier.']);
+        }
+
+        $query = $this->import()->artikelen();
+        if ($ids !== []) {
+            $query->whereIn('id', $ids);
+        }
+        $factor = 1 + $procent / 100;
+        $aantal = 0;
+        foreach ($query->cursor() as $artikel) {
+            if ($leverancier !== ''
+                && $artikel->veld('Leveranciercode') !== $leverancier) {
+                continue;
+            }
+            if ($groep !== '' && $artikel->veld('Artikelgroep') !== $groep) {
+                continue;
+            }
+            $aangepast = false;
+            foreach ($velden as $veld) {
+                $oud = Bedrag::lees($artikel->huidig[$veld] ?? '');
+                if ($oud !== null) {
+                    $artikel->zet($veld, round($oud * $factor, 2));
+                    $aangepast = true;
+                }
+            }
+            if ($aangepast) {
+                $artikel->save();
+                $aantal++;
+            }
+        }
+
+        $teken = $procent > 0 ? '+' : '';
+        $tekst = str_replace('.', ',', (string) $procent);
+
+        return back()->with('melding',
+            "Prijzen $teken$tekst% aangepast bij $aantal artikelen.");
+    }
+}

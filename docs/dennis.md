@@ -164,7 +164,7 @@ Het stukje voor de artikelgroep staat op
 
 ### De artikelgroep raden
 
-[`app/Services/ArtikelControle.php:101-123`](../app/Services/ArtikelControle.php#L101-L123)
+[`app/Services/ArtikelControle.php:110-132`](../app/Services/ArtikelControle.php#L110-L132)
 
 ```php
 public function groepVoorstel(array $rij): string
@@ -202,7 +202,7 @@ Het voorstel is **alleen ter info**. Exact kan de artikelgroep niet via
 een import wijzigen, dus er is geen knop om het over te nemen. De
 medewerker ziet het voorstel en past de groep zelf in Exact aan:
 
-[`resources/views/artikelen.blade.php:174-182`](../resources/views/artikelen.blade.php#L174-L182)
+[`resources/views/artikelen.blade.php:231-239`](../resources/views/artikelen.blade.php#L231-L239)
 
 ```blade
 <td>
@@ -222,7 +222,7 @@ medewerker ziet het voorstel en past de groep zelf in Exact aan:
 
 ### 4a. Alles controleren, tellen, zoeken
 
-[`app/Http/Controllers/ArtikelController.php:27-52`](../app/Http/Controllers/ArtikelController.php#L27-L52)
+[`app/Http/Controllers/ArtikelController.php:27-53`](../app/Http/Controllers/ArtikelController.php#L27-L53)
 
 ```php
 public function index(Request $request)
@@ -247,7 +247,7 @@ public function index(Request $request)
 
 Daarna het **zoeken en filteren**:
 
-[`app/Http/Controllers/ArtikelController.php:58-80`](../app/Http/Controllers/ArtikelController.php#L58-L80)
+[`app/Http/Controllers/ArtikelController.php:59-81`](../app/Http/Controllers/ArtikelController.php#L59-L81)
 
 ```php
 $tekst = mb_strtolower(implode(' ', [
@@ -261,19 +261,19 @@ if ($zoek !== '' && ! str_contains($tekst, $zoek)) {
 return match ($toon) {
     'meldingen' => $onderdelen($a) !== [],
     'gewijzigd' => $a->isGewijzigd(),
-    'omschrijving', 'btw', 'leverancier', 'artikelgroep'
-        => in_array($toon, $onderdelen($a), true),
+    'omschrijving', 'btw', 'btw_inkoop', 'leverancier',
+    'artikelgroep' => in_array($toon, $onderdelen($a), true),
     default => true,
 };
 ```
 
 We plakken code, omschrijving, zoekcode en barcode aan elkaar en kijken
 of je zoekwoord erin zit. Het `match`-menu kiest wat het filter "Toon"
-doet. Tot slot verdelen we de lijst in pagina's van 50 (regel 82-86).
+doet. Tot slot verdelen we de lijst in pagina's van 50 (regel 83-87).
 
 ### 4b. Eén voorstel overnemen
 
-[`app/Http/Controllers/ArtikelController.php:130-137`](../app/Http/Controllers/ArtikelController.php#L130-L137)
+[`app/Http/Controllers/ArtikelController.php:134-141`](../app/Http/Controllers/ArtikelController.php#L134-L141)
 
 ```php
 public function voorstel(Artikel $artikel)
@@ -290,7 +290,7 @@ Vraag het voorstel op, zet het in de omschrijving, opslaan, terug.
 
 ### 4c. Alles in één keer verbeteren
 
-[`app/Http/Controllers/ArtikelController.php:141-155`](../app/Http/Controllers/ArtikelController.php#L141-L155)
+[`app/Http/Controllers/ArtikelController.php:145-159`](../app/Http/Controllers/ArtikelController.php#L145-L159)
 
 ```php
 public function verbeterAlles()
@@ -330,7 +330,7 @@ zie je per kolom wie wat gemaakt heeft:
 
 Een stukje uit de omschrijvingskolom:
 
-[`resources/views/artikelen.blade.php:141-143`](../resources/views/artikelen.blade.php#L141-L143)
+[`resources/views/artikelen.blade.php:198-200`](../resources/views/artikelen.blade.php#L198-L200)
 
 ```blade
 <span @class(['over60' => $lengte > $max])>
@@ -380,10 +380,10 @@ spelregel kapot gemaakt.
 | Spelregels                   | `config/wasconnect.php:50`                          |
 | Voorstel omschrijving        | `app/Services/OmschrijvingRegels.php:21`            |
 | Controle-machine             | `app/Services/ArtikelControle.php:30`               |
-| Artikelgroep raden           | `app/Services/ArtikelControle.php:101`              |
+| Artikelgroep raden           | `app/Services/ArtikelControle.php:110`              |
 | Overzicht/zoeken/filteren    | `app/Http/Controllers/ArtikelController.php:27`     |
-| Opslaan                      | `app/Http/Controllers/ArtikelController.php:100`    |
-| Voorstel / alles verbeteren  | `app/Http/Controllers/ArtikelController.php:130-155`|
+| Opslaan                      | `app/Http/Controllers/ArtikelController.php:104`    |
+| Voorstel / alles verbeteren  | `app/Http/Controllers/ArtikelController.php:134-159`|
 | Scherm                       | `resources/views/artikelen.blade.php`               |
-| Routes                       | `routes/web.php:22-30`                              |
+| Routes                       | `routes/web.php:23-31`                              |
 | Tests                        | `tests/Unit/OmschrijvingRegelsTest.php`             |

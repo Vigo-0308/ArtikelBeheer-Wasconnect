@@ -575,7 +575,7 @@ Laat je de kleur leeg, dan werkt "begin" zoals altijd.
 
 ### Onbekende leveranciers opzoeken
 
-[`app/Http/Controllers/ArtikelController.php:178-196`](../app/Http/Controllers/ArtikelController.php#L178-L196)
+[`app/Http/Controllers/ArtikelController.php:182-200`](../app/Http/Controllers/ArtikelController.php#L182-L200)
 
 ```php
 foreach ($this->import()->artikelen()->cursor() as $artikel) {
@@ -627,5 +627,5 @@ aan in Exact zelf, niet via dit bestand.
 | Exporteren                   | `app/Http/Controllers/ExportController.php:46`        |
 | Prijslijsten uploaden        | `app/Http/Controllers/PrijslijstController.php:102`   |
 | Profiel herkennen            | `app/Http/Controllers/PrijslijstController.php:398`   |
-| Onbekende leveranciers       | `app/Http/Controllers/ArtikelController.php:178`      |
+| Onbekende leveranciers       | `app/Http/Controllers/ArtikelController.php:182`      |
 | Layout en stijl              | `resources/views/layouts/app.blade.php`, `public/css/app.css` |

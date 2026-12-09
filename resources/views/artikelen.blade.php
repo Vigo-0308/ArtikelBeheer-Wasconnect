@@ -21,6 +21,7 @@
     $stats = [
         'artikelen' => 'artikelen', 'meldingen' => 'met meldingen',
         'omschrijving' => 'omschrijving', 'btw' => 'btw-code',
+        'btw_inkoop' => 'btw inkoop',
         'leverancier' => 'leverancier', 'gewijzigd' => 'gewijzigd',
     ];
 @endphp
@@ -50,6 +51,14 @@
             </button>
         </form>
 
+        {{-- VIGO – Epic 4 (US-4.4): btw-code inkoop op herkomst --}}
+        <form method="post" action="{{ route('artikelen.btw-inkoop') }}">
+            @csrf
+            <button type="submit" @disabled(! $cijfers['btw_inkoop'])>
+                Btw-code inkoop op herkomst ({{ $cijfers['btw_inkoop'] }})
+            </button>
+        </form>
+
         {{-- MAX – Epic 3: naar de onbekende leverancierscodes --}}
         <a class="btn" href="{{ route('artikelen.leveranciers') }}">
             Onbekende leverancierscodes bekijken
@@ -58,12 +67,52 @@
 </div>
 
 
+{{-- VIGO – Epic 4 (US-4.5): prijzen procentueel aanpassen. Vink artikelen
+    aan in de tabel en/of kies een artikelgroep of leverancier. --}}
+<form id="prijzen-procent" class="panel row" method="post"
+    action="{{ route('artikelen.procent') }}">
+    @csrf
+    <label class="f">Percentage
+        <input type="text" inputmode="decimal" name="procent"
+            placeholder="bijv. 5 of -2,5" value="{{ old('procent') }}">
+    </label>
+    <label class="f">Prijs
+        <select name="prijs">
+            <option value="beide">Inkoop en verkoop</option>
+            <option value="inkoop">Alleen inkoop</option>
+            <option value="verkoop">Alleen verkoop</option>
+        </select>
+    </label>
+    <label class="f">Artikelgroep
+        <select name="artikelgroep">
+            <option value="">Alle</option>
+            @foreach ($artikelgroepen as $groepNaam)
+                <option value="{{ $groepNaam }}">{{ $groepNaam }}</option>
+            @endforeach
+        </select>
+    </label>
+    <label class="f">Leverancier
+        <select name="leverancier">
+            <option value="">Alle</option>
+            @foreach ($leverancierCodes as $code)
+                <option value="{{ $code }}"
+                >{{ $leveranciers[$code] ?? 'Onbekend' }} ({{ $code }})</option>
+            @endforeach
+        </select>
+    </label>
+    <label class="f">&nbsp;
+        <button type="submit">Prijzen aanpassen in %</button>
+    </label>
+</form>
+
+
 {{-- DENNIS – Epic 2 (US-2.1): zoeken en filteren --}}
 @php
     $filters = [
         'alle' => 'Alle artikelen', 'meldingen' => 'Met meldingen',
         'omschrijving' => 'Omschrijving', 'btw' => 'Btw-code',
-        'leverancier' => 'Leverancier', 'artikelgroep' => 'Artikelgroep',
+        'btw_inkoop' => 'Btw-code inkoop', 'leverancier' => 'Leverancier',
+        'artikelgroep' => 'Artikelgroep',
         'gewijzigd' => 'Gewijzigd',
     ];
 @endphp
@@ -103,6 +152,8 @@
     <table>
         <thead>
             <tr>
+                {{-- VIGO – Epic 4 (US-4.5): aanvinken voor prijzen in % --}}
+                <th><span class="muted">%</span></th>
                 <th>Code</th><th>Omschrijving</th><th>Leverancier</th>
                 <th>Artikelgroep</th>
                 {{-- VIGO – Epic 4: prijzen en btw --}}
@@ -128,6 +179,12 @@
                 $voorstelUrl = route('artikelen.voorstel', $artikel);
             @endphp
             <tr @class(['changed' => $artikel->isGewijzigd()])>
+                {{-- VIGO – Epic 4 (US-4.5): artikel kiezen voor prijs in % --}}
+                <td>
+                    <input type="checkbox" form="prijzen-procent"
+                        name="artikelen[]" value="{{ $artikel->id }}"
+                        aria-label="Kies {{ $artikel->code }}">
+                </td>
                 <td class="mono" title="Code mag niet gewijzigd worden">
                     {{ $artikel->code }}
                 </td>
@@ -219,7 +276,7 @@
             </tr>
         @empty
             <tr>
-                <td colspan="9" class="empty">
+                <td colspan="10" class="empty">
                     Geen artikelen met dit filter.
                 </td>
             </tr>
