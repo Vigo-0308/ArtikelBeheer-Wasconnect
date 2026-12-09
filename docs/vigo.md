@@ -113,7 +113,7 @@ erachter.
 
 De knop stuurt je naar deze route:
 
-[`routes/web.php:40-42`](../routes/web.php#L40-L42)
+[`routes/web.php:41-43`](../routes/web.php#L41-L43)
 
 ```php
 // VIGO – Epic 4 (US-4.2): btw-code verkoop overal op VH zetten
@@ -184,7 +184,7 @@ Code), kan niemand aanpassen.
 
 ### 4b. De invulvakjes in de tabel
 
-[`resources/views/artikelen.blade.php:275-294`](../resources/views/artikelen.blade.php#L275-L294)
+[`resources/views/artikelen.blade.php:284-303`](../resources/views/artikelen.blade.php#L284-L303)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.2): prijzen en btw-codes --}}
@@ -220,7 +220,7 @@ Code), kan niemand aanpassen.
   btw-code inkoop ("Btw ink").
 
 De kolomkoppen staan op
-[`resources/views/artikelen.blade.php:193-195`](../resources/views/artikelen.blade.php#L193-L195).
+[`resources/views/artikelen.blade.php:202-204`](../resources/views/artikelen.blade.php#L202-L204).
 
 ### 4c. Opslaan: is het wel een bedrag?
 
@@ -333,7 +333,7 @@ Op het scherm Artikelen staat de knop **Leveranciers en landen**
 ([`resources/views/artikelen.blade.php:68-71`](../resources/views/artikelen.blade.php#L68-L71)).
 Die brengt je naar deze route:
 
-[`routes/web.php:45-47`](../routes/web.php#L45-L47)
+[`routes/web.php:46-48`](../routes/web.php#L46-L48)
 
 ```php
 // VIGO – Epic 4 (US-4.1): per leverancier het land en de btw-code inkoop
@@ -467,7 +467,7 @@ artikelen fout zijn, en bij 0 kun je niet drukken.
 
 De route voor deze knop:
 
-[`routes/web.php:50-52`](../routes/web.php#L50-L52)
+[`routes/web.php:51-53`](../routes/web.php#L51-L53)
 
 ```php
 // VIGO – Epic 4 (US-4.2): btw-code inkoop op het land van de leverancier
@@ -563,7 +563,7 @@ De lijst met artikelgroepen komt uit de controller van Dennis, waar jij
 
 Voor elke regel in de tabel staat een vinkje.
 
-[`resources/views/artikelen.blade.php:216-221`](../resources/views/artikelen.blade.php#L216-L221)
+[`resources/views/artikelen.blade.php:225-230`](../resources/views/artikelen.blade.php#L225-L230)
 
 ```blade
 {{-- VIGO – Epic 4 (US-4.3): artikel kiezen voor prijs in % --}}
@@ -586,8 +586,8 @@ Voor elke regel in de tabel staat een vinkje.
 Bovenaan de kolom staat één extra vinkje. Klik je erop, dan gaan alle
 vinkjes op deze pagina aan (of weer uit).
 
-[`resources/views/artikelen.blade.php:185-190`](../resources/views/artikelen.blade.php#L185-L190)
-en [`resources/views/artikelen.blade.php:339-345`](../resources/views/artikelen.blade.php#L339-L345)
+[`resources/views/artikelen.blade.php:194-199`](../resources/views/artikelen.blade.php#L194-L199)
+en [`resources/views/artikelen.blade.php:348-354`](../resources/views/artikelen.blade.php#L348-L354)
 
 ```blade
 <script>
@@ -658,7 +658,7 @@ Een prijs aanpassen gaat in **twee stappen**, zodat je geen fouten maakt:
 
 ### 8a. De routes
 
-[`routes/web.php:55-61`](../routes/web.php#L55-L61)
+[`routes/web.php:56-62`](../routes/web.php#L56-L62)
 
 ```php
 // VIGO – Epic 4 (US-4.4): prijzen in %: eerst oud en nieuw bekijken, dan
@@ -923,20 +923,100 @@ De lijst met velden voor de keuzelijst staat op
 Filter je op lege velden, dan staat bij elk artikel onder de meldingen
 welke velden leeg zijn, bijvoorbeeld "Leeg: Verkoopprijs, Btw-code
 inkoop"
-([`resources/views/artikelen.blade.php:307-313`](../resources/views/artikelen.blade.php#L307-L313)).
+([`resources/views/artikelen.blade.php:316-322`](../resources/views/artikelen.blade.php#L316-L322)).
 Vul het vakje in de tabel in en druk op **Opslaan**.
 
 ---
 
-## 10. Testen
+## 10. Lege velden downloaden (US-4.6)
+
+Wil je de ontbrekende gegevens rustig aanvullen, bijvoorbeeld samen met
+de leverancier? Dan download je de lijst als Excel-bestand.
+
+### 10a. De knop
+
+Naast **Filteren** staat de knop **Lege velden downloaden**.
+
+[`resources/views/artikelen.blade.php:174-183`](../resources/views/artikelen.blade.php#L174-L183)
+
+```blade
+{{-- VIGO – Epic 4 (US-4.6): lijst met lege velden downloaden --}}
+@php
+    $download = route('artikelen.leeg.download', [
+        'leeg' => request('leeg'),
+    ]);
+@endphp
+<label class="f">&nbsp;
+    <a class="btn" href="{{ $download }}">Lege velden downloaden</a>
+</label>
+```
+
+Heb je bij **Leeg veld** al iets gekozen, zoals `Inkoopprijs`? Dan gaat
+die keuze mee (`request('leeg')`), en krijg je alleen de artikelen
+zonder inkoopprijs. Anders krijg je alle artikelen waar iets leeg is.
+
+De route:
+
+[`routes/web.php:65-67`](../routes/web.php#L65-L67)
+
+```php
+// VIGO – Epic 4 (US-4.6): artikelen met lege velden downloaden
+Route::get('/artikelen/lege-velden/download', [LegeVelden::class, 'download'])
+    ->name('artikelen.leeg.download');
+```
+
+### 10b. Het Excel-bestand maken
+
+Dit staat in een eigen controller:
+[`app/Http/Controllers/LegeVeldenController.php:13-47`](../app/Http/Controllers/LegeVeldenController.php#L13-L47)
+
+```php
+$blad = [array_merge(['Code', 'Omschrijving', 'Leeg'], $velden)];
+foreach ($import->artikelen()->orderBy('id')->cursor() as $artikel) {
+    $lege = $controle->legeVelden($artikel->huidig, $import->kolommen);
+    $doetMee = $leeg === '' || $leeg === '*'
+        ? $lege !== [] : in_array($leeg, $lege, true);
+    if (! $doetMee) {
+        continue;
+    }
+    $blad[] = array_merge(
+        [
+            $artikel->code, $artikel->veld('Omschrijving'),
+            implode(', ', $lege),
+        ],
+        array_map(fn ($veld) => $artikel->huidig[$veld] ?? '', $velden)
+    );
+}
+
+$pad = tempnam(sys_get_temp_dir(), 'leeg');
+Bestand::schrijf(['Lege velden' => $blad], $pad);
+```
+
+1. De eerste regel is de kop: `Code`, `Omschrijving`, `Leeg` en daarna
+   alle velden uit het lijstje van 9a.
+2. Per artikel vragen we het hulpje van 9b welke velden leeg zijn.
+3. `$doetMee`: hoort dit artikel in de lijst? Zonder keuze: als er iets
+   leeg is. Met een keuze: als **dat** veld leeg is.
+4. Per artikel komt er één regel: code, omschrijving, welke velden leeg
+   zijn (bijvoorbeeld "Verkoopprijs, Btw-code inkoop"), en daarna de
+   velden zelf. De lege vakjes kun je in Excel invullen.
+5. `Bestand::schrijf` van Max maakt er een echt Excel-bestand van, en
+   dat krijg je als download: `lege-velden-2026-12-09.xlsx`.
+
+Daarna vul je de gegevens in de app aan (in de tabel, met **Opslaan**),
+of in Exact zelf.
+
+---
+
+## 11. Testen
 
 Alles van Epic 4 wordt getest in
 [`tests/Feature/BtwPrijsTest.php`](../tests/Feature/BtwPrijsTest.php):
 het overzicht van leveranciers en landen, foute btw-code inkoop zien, de
 knop "op herkomst", en prijzen in % per
 leverancier, per artikelgroep, voor allebei samen en voor aangevinkte
-artikelen, het scherm met oud en nieuw en het filter op lege velden.
-Draai ze met
+artikelen, het scherm met oud en nieuw, het filter op lege velden en de
+download. Draai ze met
 `php artisan test`.
 
 ---
@@ -954,15 +1034,15 @@ Draai ze met
 | Knop "overal VH"             | `resources/views/artikelen.blade.php:47`       |
 | Knop "inkoop op herkomst"    | `resources/views/artikelen.blade.php:55`       |
 | Formulier prijzen in %       | `resources/views/artikelen.blade.php:76`       |
-| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:216`      |
-| Vinkje "alles"               | `resources/views/artikelen.blade.php:185`      |
-| Script "alles aanvinken"     | `resources/views/artikelen.blade.php:339`      |
+| Vinkjes in de tabel          | `resources/views/artikelen.blade.php:225`      |
+| Vinkje "alles"               | `resources/views/artikelen.blade.php:194`      |
+| Script "alles aanvinken"     | `resources/views/artikelen.blade.php:348`      |
 | Knop "leveranciers en landen" | `resources/views/artikelen.blade.php:68`      |
 | Scherm leveranciers en landen | `resources/views/leveranciers-landen.blade.php` |
-| Route "overal VH"            | `routes/web.php:40`                            |
-| Route leveranciers en landen | `routes/web.php:45`                            |
-| Route btw inkoop             | `routes/web.php:50`                            |
-| Route prijzen in %           | `routes/web.php:55`                            |
+| Route "overal VH"            | `routes/web.php:41`                            |
+| Route leveranciers en landen | `routes/web.php:46`                            |
+| Route btw inkoop             | `routes/web.php:51`                            |
+| Route prijzen in %           | `routes/web.php:56`                            |
 | `btwAlles()`                 | `app/Http/Controllers/ArtikelController.php:181` |
 | Artikelgroepen om te kiezen  | `app/Http/Controllers/ArtikelController.php:111`  |
 | `landen()`                   | `app/Http/Controllers/BtwPrijsController.php:26` |
@@ -972,13 +1052,16 @@ Draai ze met
 | `invoer()` en `nieuwePrijzen()` | `app/Http/Controllers/BtwPrijsController.php:139` |
 | `selectie()`                 | `app/Http/Controllers/BtwPrijsController.php:201` |
 | Bewerkbare velden            | `app/Http/Controllers/ArtikelController.php:15`  |
-| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:275`      |
+| Invulvakjes prijs/btw        | `resources/views/artikelen.blade.php:284`      |
 | Prijs controleren bij opslaan | `app/Http/Controllers/ArtikelController.php:131` |
 | Scherm oud en nieuw          | `resources/views/prijzen-voorbeeld.blade.php`  |
 | Lijst lege velden            | `config/wasconnect.php:222`                    |
 | Hulpje `legeVelden()`        | `app/Services/ArtikelControle.php:179`         |
 | Filter lege velden           | `app/Http/Controllers/ArtikelController.php:81`  |
 | Keuzelijst "Leeg veld"       | `resources/views/artikelen.blade.php:150`      |
+| Knop "lege velden downloaden" | `resources/views/artikelen.blade.php:174`     |
+| Route download               | `routes/web.php:65`                            |
+| `download()`                 | `app/Http/Controllers/LegeVeldenController.php:13` |
 | Tests                        | `tests/Feature/BtwPrijsTest.php`               |
 
 ## Hulpjes van anderen die je gebruikt
@@ -989,5 +1072,7 @@ Draai ze met
   [`app/Models/Artikel.php:22-37`](../app/Models/Artikel.php#L22-L37)
 - Leverancierslijst `config('wasconnect.leveranciers')` (Tim) –
   [`config/wasconnect.php:116-121`](../config/wasconnect.php#L116-L121)
+- `Bestand::schrijf` (Max), om het Excel-bestand te maken –
+  [`app/Services/Bestand.php:389`](../app/Services/Bestand.php#L389)
 - `ArtikelControle` (Dennis) –
   [`app/Services/ArtikelControle.php:30`](../app/Services/ArtikelControle.php#L30)
