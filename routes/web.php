@@ -6,6 +6,7 @@ use App\Http\Controllers\ArtikelController as Artikel;
 use App\Http\Controllers\BtwPrijsController as BtwPrijs;
 use App\Http\Controllers\ExportController as Export;
 use App\Http\Controllers\ImportController as Import;
+use App\Http\Controllers\LegeVeldenController as LegeVelden;
 use App\Http\Controllers\PrijslijstController as Prijslijst;
 use Illuminate\Support\Facades\Route;
 
@@ -59,6 +60,11 @@ Route::post('/artikelen/prijzen-procent/voorbeeld', [
 ])->name('artikelen.procent.voorbeeld');
 Route::post('/artikelen/prijzen-procent', [BtwPrijs::class, 'procent'])
     ->name('artikelen.procent');
+
+
+// VIGO – Epic 4 (US-4.6): artikelen met lege velden downloaden
+Route::get('/artikelen/lege-velden/download', [LegeVelden::class, 'download'])
+    ->name('artikelen.leeg.download');
 
 
 // TIM – Epic 3 (US-3.1 t/m 3.4): prijslijsten van leveranciers

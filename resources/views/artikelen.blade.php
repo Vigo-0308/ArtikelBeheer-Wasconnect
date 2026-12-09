@@ -171,6 +171,15 @@
         </select>
     </label>
     <label class="f">&nbsp;<button type="submit">Filteren</button></label>
+    {{-- VIGO – Epic 4 (US-4.6): lijst met lege velden downloaden --}}
+    @php
+        $download = route('artikelen.leeg.download', [
+            'leeg' => request('leeg'),
+        ]);
+    @endphp
+    <label class="f">&nbsp;
+        <a class="btn" href="{{ $download }}">Lege velden downloaden</a>
+    </label>
 </form>
 
 

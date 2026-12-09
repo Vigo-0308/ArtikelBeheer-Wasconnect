@@ -15,8 +15,9 @@ De medewerker loopt vier stappen af, in de volgorde van het menu:
 1. **Importeren** (Epic 1) – artikelbestand uit Exact (xlsx/csv)
    inlezen, met een rapport van ontbrekende kolommen en dubbele codes.
 2. **Artikelen** (Epic 2 en 4) – omschrijving, artikelgroep,
-   leverancier en btw-codes (verkoop en inkoop op herkomst) controleren
-   en verbeteren, en prijzen procentueel aanpassen.
+   leverancier en btw-codes (verkoop, en inkoop op het land van de
+   leverancier) controleren en verbeteren, prijzen procentueel aanpassen
+   (eerst oud en nieuw vergelijken) en lege velden vinden en downloaden.
 3. **Prijslijst** (Epic 3) – prijslijsten van leveranciers uploaden,
    koppelen en nieuwe prijzen overnemen.
 4. **Exporteren** (Epic 1) – Excel terug naar Exact: dezelfde kolommen

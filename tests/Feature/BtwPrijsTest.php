@@ -8,6 +8,7 @@ namespace Tests\Feature;
 use App\Models\Artikel;
 use App\Models\Import;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class BtwPrijsTest extends TestCase
@@ -238,5 +239,23 @@ class BtwPrijsTest extends TestCase
         $this->get('/artikelen')
             ->assertSee('<option value="Inkoopprijs"', false)
             ->assertDontSee('<option value="Eenheid"', false);
+    }
+
+
+    // VIGO – Epic 4 (US-4.6): de lijst met lege velden downloaden. Met
+    // leeg=Verkoopprijs alleen A2; de kolom Leeg noemt alle lege velden.
+    public function test_lege_velden_downloaden(): void
+    {
+        $antwoord = $this->get(
+            '/artikelen/lege-velden/download?leeg=Verkoopprijs'
+        )->assertOk();
+        $blad = IOFactory::load($antwoord->getFile()->getPathname())
+            ->getSheet(0)->toArray();
+
+        $this->assertSame(['Code', 'Omschrijving', 'Leeg', 'Inkoopprijs'],
+            array_slice($blad[0], 0, 4));
+        $this->assertSame('A2', $blad[1][0]);
+        $this->assertSame('Verkoopprijs, Btw-code inkoop', $blad[1][2]);
+        $this->assertCount(2, $blad);
     }
 }

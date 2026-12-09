@@ -202,7 +202,7 @@ Het voorstel is **alleen ter info**. Exact kan de artikelgroep niet via
 een import wijzigen, dus er is geen knop om het over te nemen. De
 medewerker ziet het voorstel en past de groep zelf in Exact aan:
 
-[`resources/views/artikelen.blade.php:265-273`](../resources/views/artikelen.blade.php#L265-L273)
+[`resources/views/artikelen.blade.php:274-282`](../resources/views/artikelen.blade.php#L274-L282)
 
 ```blade
 <td>
@@ -332,7 +332,7 @@ zie je per kolom wie wat gemaakt heeft:
 
 Een stukje uit de omschrijvingskolom:
 
-[`resources/views/artikelen.blade.php:232-234`](../resources/views/artikelen.blade.php#L232-L234)
+[`resources/views/artikelen.blade.php:241-243`](../resources/views/artikelen.blade.php#L241-L243)
 
 ```blade
 <span @class(['over60' => $lengte > $max])>
@@ -387,5 +387,5 @@ spelregel kapot gemaakt.
 | Opslaan                      | `app/Http/Controllers/ArtikelController.php:123`    |
 | Voorstel / alles verbeteren  | `app/Http/Controllers/ArtikelController.php:153-178`|
 | Scherm                       | `resources/views/artikelen.blade.php`               |
-| Routes                       | `routes/web.php:23-31`                              |
+| Routes                       | `routes/web.php:24-32`                              |
 | Tests                        | `tests/Unit/OmschrijvingRegelsTest.php`             |
