@@ -11,6 +11,7 @@ namespace App\Http\Controllers;
 use App\Models\Artikel;
 use App\Models\Import;
 use App\Services\Bestand;
+use App\Services\Bedrag;
 use App\Services\PrijslijstKoppeling;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -24,7 +25,7 @@ class PrijslijstController extends Controller
 
     // Ophogen als de profielen in config/wasconnect.php veranderen;
     // ingelezen lijsten krijgen dan opnieuw hun profiel.
-    private const PROFIELVERSIE = 5;
+    private const PROFIELVERSIE = 7;
 
     // Exact-velden waarop gekoppeld kan worden.
     public const VELDEN = [
@@ -95,6 +96,18 @@ class PrijslijstController extends Controller
             'toon' => $toon,
             'profielen' => config('wasconnect.profielen'),
         ]);
+    }
+
+
+    // TIM – Epic 3: toon producten die via een leverancierslijst zijn gemaakt.
+    public function nieuweProducten()
+    {
+        $artikelen = $this->import()->artikelen()
+            ->where('aangemaakt_via_prijslijst', true)
+            ->orderByDesc('created_at')
+            ->paginate(50);
+
+        return view('prijslijst-nieuwe', ['artikelen' => $artikelen]);
     }
 
 
@@ -229,6 +242,9 @@ class PrijslijstController extends Controller
                 'kleur' => $kolom('kleur'),
                 'kleurnr' => $kolom('kleurnr'),
                 'product' => $kolom('product'),
+                'eenheid' => $kolom('eenheid'),
+                'factor' => $kolom('factor'),
+                'verkoopeenheid' => $kolom('verkoopeenheid'),
                 'voorvoegsel' => (string) $request->input('voorvoegsel', ''),
                 'eerste_tekens' => max(
                     0, (int) $request->input('eerste_tekens', 0)
@@ -300,6 +316,98 @@ class PrijslijstController extends Controller
     }
 
 
+    // TIM – Epic 3: maak een artikel aan vanuit een niet gekoppelde regel.
+    public function aanmaken(Request $request)
+    {
+        $request->validate([
+            'lijst' => 'required|string', 'bron' => 'required|integer|min:0',
+        ]);
+        $import = $this->import();
+        $lijst = $this->lijsten()[(string) $request->input('lijst')] ?? null;
+        if (! $lijst || ! isset($lijst['instelling']['leverancier'])) {
+            return redirect()->route('prijslijst.index');
+        }
+
+        $bron = (int) $request->input('bron');
+        $bronRegel = null;
+        foreach ($this->regels($lijst, $import) as $regel) {
+            if (($regel['bron'] ?? null) === $bron
+                && (($regel['artikel_id'] === null
+                    && ! ($regel['dubbel'] ?? false))
+                    || $regel['eenheid_wijkt_af'])) {
+                $bronRegel = $regel;
+
+                break;
+            }
+        }
+        if (! $bronRegel) {
+            return back()->withErrors([
+                'lijst' => 'Deze regel is al gekoppeld of niet beschikbaar.',
+            ]);
+        }
+
+        $pad = Storage::path($lijst['pad']);
+        $bestand = new \SplFileObject($pad, 'r');
+        $bestand->seek($bron);
+        $rij = json_decode((string) $bestand->current(), true) ?: [];
+        $inst = $lijst['instelling'];
+        $leverancier = (string) $request->input(
+            'leverancier', $inst['leverancier']
+        );
+        if (trim($leverancier) === '' || mb_strlen($leverancier) > 50) {
+            return back()->withErrors([
+                'lijst' => 'Vul een geldige leverancierscode in.',
+            ]);
+        }
+        $leverancier = trim($leverancier);
+        $sleutel = trim((string) ($rij[$inst['sleutel']] ?? ''));
+        if ($sleutel === '') {
+            return back()->withErrors(['lijst' => 'De artikelcode ontbreekt.']);
+        }
+
+        $kolommen = $import->kolommen;
+        $nieuw = array_fill_keys($kolommen, '');
+        $code = 'LEV-'.$leverancier.'-'.$sleutel;
+        $code = mb_substr($code, 0, 100);
+        $basis = $code;
+        $volg = 1;
+        while ($import->artikelen()->where('code', $code)->exists()) {
+            $code = mb_substr($basis, 0, 94).'-'.$volg++;
+        }
+        $omschrijving = $rij[$inst['product'] ?? ''] ?? '';
+        $nieuw['Code'] = $code;
+        $nieuw['Omschrijving'] = trim((string) ($omschrijving ?: $sleutel));
+        $nieuw['Artikelcode leverancier'] = $sleutel;
+        $nieuw['Leveranciercode'] = $leverancier;
+        if (! empty($inst['eenheid'])) {
+            $nieuw['Inkoopeenheid'] = $rij[$inst['eenheid']] ?? '';
+        }
+        if (! empty($inst['factor'])) {
+            $nieuw['Inkoopeenheidsfactor'] = Bedrag::lees(
+                $rij[$inst['factor']] ?? ''
+            ) ?? '';
+        }
+        if (! empty($inst['verkoopeenheid'])) {
+            $nieuw['Eenheid'] = $rij[$inst['verkoopeenheid']] ?? '';
+        }
+        if (! empty($inst['inkoop'])) {
+            $nieuw['Inkoopprijs'] = Bedrag::lees($rij[$inst['inkoop']] ?? '');
+        }
+        if (! empty($inst['advies'])) {
+            $nieuw['Verkoopprijs'] = Bedrag::lees($rij[$inst['advies']] ?? '');
+        }
+        $import->artikelen()->create([
+            'code' => $code, 'origineel' => $nieuw, 'huidig' => $nieuw,
+            'aangemaakt_via_prijslijst' => true,
+        ]);
+        $this->artikelen = null;
+
+        return redirect()->route('prijslijst.index', [
+            'lijst' => $lijst['id'], 'toon' => 'alle',
+        ])->with('melding', "Artikel $code aangemaakt.");
+    }
+
+
     // MAX – Epic 3: één prijslijst verwijderen, of zonder "lijst" allemaal.
     public function destroy(Request $request)
     {
@@ -340,9 +448,11 @@ class PrijslijstController extends Controller
 
         $prijsregels = (function () use ($lijst) {
             $h = fopen(Storage::path($lijst['pad']), 'rb');
+            $nummer = 0;
             while (($r = fgets($h)) !== false) {
                 if (trim($r) !== '') {
-                    yield json_decode($r, true);
+                    yield ['_regelnummer' => $nummer++]
+                        + json_decode($r, true);
                 }
             }
             fclose($h);
@@ -360,13 +470,20 @@ class PrijslijstController extends Controller
         $c = [
             'regels' => 0, 'gekoppeld' => 0, 'verschillen' => 0,
             'niet_gevonden' => 0, 'al_gekoppeld' => 0,
+            'eenheid_afwijkingen' => 0, 'ontbreekt_in_lijst' => 0,
         ];
         foreach ($this->regels($lijst, $import) as $regel) {
+            if ($regel['ontbreekt_in_lijst'] ?? false) {
+                $c['ontbreekt_in_lijst']++;
+
+                continue;
+            }
             $c['regels']++;
             if ($regel['artikel_id'] === null) {
                 $c[$regel['dubbel'] ? 'al_gekoppeld' : 'niet_gevonden']++;
             } else {
                 $c['gekoppeld']++;
+                $c['eenheid_afwijkingen'] += $regel['eenheid_wijkt_af'];
                 if ($regel['inkoop_wijkt_af'] || $regel['advies_wijkt_af']) {
                     $c['verschillen']++;
                 }
@@ -384,6 +501,8 @@ class PrijslijstController extends Controller
         $gekoppeld = $regel['artikel_id'] !== null;
 
         return match ($toon) {
+            'eenheid' => $regel['eenheid_wijkt_af'],
+            'ontbreekt' => $regel['ontbreekt_in_lijst'] ?? false,
             'verschillen' => $wijktAf,
             'niet-gevonden' => ! $gekoppeld && ! $regel['dubbel'],
             'gelijk' => $gekoppeld && ! $wijktAf,
@@ -460,6 +579,9 @@ class PrijslijstController extends Controller
             'kleur' => $zoek($p['kleur'] ?? ''),
             'kleurnr' => $zoek($p['kleurnr'] ?? ''),
             'product' => $zoek($p['product'] ?? ''),
+            'eenheid' => $zoek($p['eenheid'] ?? ''),
+            'factor' => $zoek($p['factor'] ?? ''),
+            'verkoopeenheid' => $zoek($p['verkoopeenheid'] ?? ''),
             'voorvoegsel' => $p['voorvoegsel'],
             'eerste_tekens' => $p['eerste_tekens'],
             'inkoop' => $zoek($p['inkoop']),

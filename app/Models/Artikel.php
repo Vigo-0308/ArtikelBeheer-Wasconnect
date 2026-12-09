@@ -13,6 +13,7 @@ class Artikel extends Model
 
     protected $fillable = [
         'import_id', 'code', 'origineel', 'huidig',
+        'aangemaakt_via_prijslijst',
     ];
 
     protected $casts = ['origineel' => 'array', 'huidig' => 'array'];

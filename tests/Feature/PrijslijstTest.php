@@ -142,11 +142,13 @@ class PrijslijstTest extends TestCase
         $this->assertSame([
             'regels' => 60000, 'gekoppeld' => 1000, 'verschillen' => 500,
             'niet_gevonden' => 59000, 'al_gekoppeld' => 0,
+            'eenheid_afwijkingen' => 0, 'ontbreekt_in_lijst' => 0,
         ], $tricorp['cijfers']);
         $this->assertSame('mts', $mts['profiel']);
         $this->assertSame([
             'regels' => 12001, 'gekoppeld' => 500, 'verschillen' => 500,
             'niet_gevonden' => 11500, 'al_gekoppeld' => 1,
+            'eenheid_afwijkingen' => 0, 'ontbreekt_in_lijst' => 0,
         ], $mts['cijfers']);
 
         // Pagina toont 100 regels per keer.
@@ -190,6 +192,59 @@ class PrijslijstTest extends TestCase
         $this->delete('/prijslijst', ['lijst' => $tricorp['id']]);
         $this->assertSame([$mts['id']], array_keys(session('prijslijsten')));
         Storage::assertMissing($tricorp['pad']);
+    }
+
+
+    // TIM – Epic 3: maak een artikel met de eenheden uit de leverancierslijst.
+    public function test_nieuw_artikel_neemt_eenheid_en_factor_over(): void
+    {
+        config(['wasconnect.leveranciers' => []]);
+        $import = Import::huidige();
+        $import->kolommen = array_merge($import->kolommen, [
+            'Inkoopeenheid', 'Inkoopeenheidsfactor', 'Eenheid',
+        ]);
+        $import->save();
+
+        $id = 'eenheden-test';
+        $pad = "prijslijsten/$id.jsonl";
+        Storage::put($pad, json_encode([
+            'Artikelnr' => 'NIEUW-001',
+            'Product' => 'Nieuwe schoonmaakdoek',
+            'Inkoop' => 'Doos',
+            'Factor' => '12',
+            'Verkoop' => 'Stuk',
+            'Nettoprijs' => '24,00',
+        ])."\n");
+        $lijst = [
+            'id' => $id,
+            'pad' => $pad,
+            'instelling' => [
+                'methode' => 'gelijk', 'leverancier' => '',
+                'sleutel' => 'Artikelnr', 'veld' => 'Artikelcode leverancier',
+                'product' => 'Product', 'eenheid' => 'Inkoop',
+                'factor' => 'Factor', 'verkoopeenheid' => 'Verkoop',
+                'inkoop' => 'Nettoprijs', 'advies' => '',
+                'voorvoegsel' => '', 'eerste_tekens' => 0,
+            ],
+        ];
+
+        $this->withSession(['prijslijsten' => [$id => $lijst]])
+            ->post('/prijslijst/aanmaken', [
+                'lijst' => $id, 'bron' => 0, 'leverancier' => '999',
+            ])
+            ->assertRedirect();
+
+        $artikel = Artikel::where('code', 'LEV-999-NIEUW-001')->firstOrFail();
+        $this->assertSame('999', $artikel->huidig['Leveranciercode']);
+        $this->assertSame('Doos', $artikel->huidig['Inkoopeenheid']);
+        $this->assertEquals(12, $artikel->huidig['Inkoopeenheidsfactor']);
+        $this->assertSame('Stuk', $artikel->huidig['Eenheid']);
+        $this->assertEquals(24, $artikel->huidig['Inkoopprijs']);
+        $this->get('/prijslijst/nieuw')
+            ->assertOk()
+            ->assertSee('Nieuwe aangemaakte producten')
+            ->assertSee('Nieuwe schoonmaakdoek')
+            ->assertSee('Doos');
     }
 
 

@@ -181,7 +181,7 @@ Zo hoeft niet de hele lijst tegelijk in het geheugen.
 De simpelste methode: de code in de lijst is precies hetzelfde als het
 veld in Exact (hoofdletters maken niet uit).
 
-[`app/Services/PrijslijstKoppeling.php:470-472`](../app/Services/PrijslijstKoppeling.php#L470-L472)
+[`app/Services/PrijslijstKoppeling.php:585-587`](../app/Services/PrijslijstKoppeling.php#L585-L587)
 
 ```php
 if ($methode !== 'model') {
@@ -195,7 +195,7 @@ veel sneller dan elke keer alle artikelen langslopen.
 
 ### 4c. Prijs uit een kolom halen
 
-[`app/Services/PrijslijstKoppeling.php:499-503`](../app/Services/PrijslijstKoppeling.php#L499-L503)
+[`app/Services/PrijslijstKoppeling.php:615-619`](../app/Services/PrijslijstKoppeling.php#L615-L619)
 
 ```php
 // TIM – Epic 3: prijs uit een kolom van de lijst; null zonder kolom.
@@ -209,7 +209,7 @@ Geen kolom gekozen? Dan `null`, en die prijs wordt niet vergeleken.
 
 ### 4d. De uitkomst: wijkt de prijs af?
 
-[`app/Services/PrijslijstKoppeling.php:377-403`](../app/Services/PrijslijstKoppeling.php#L377-L403)
+[`app/Services/PrijslijstKoppeling.php:413-450`](../app/Services/PrijslijstKoppeling.php#L413-L450)
 
 ```php
 $wijktAf = fn (?float $prijs, string $veld) => $rij !== null
@@ -241,7 +241,7 @@ hetzelfde zijn.
 
 ### 5a. Tellen
 
-[`app/Http/Controllers/PrijslijstController.php:357-377`](../app/Http/Controllers/PrijslijstController.php#L357-L377)
+[`app/Http/Controllers/PrijslijstController.php:468-494`](../app/Http/Controllers/PrijslijstController.php#L468-L494)
 
 ```php
 // TIM – Epic 3 (US-3.3): tellingen voor een lijst.
@@ -269,11 +269,11 @@ private function cijfers(array $lijst, Import $import): array
 
 Dit zijn de grote getallen bovenaan het scherm (regels, gekoppeld,
 prijsverschillen, niet gevonden). Ze worden getoond op
-[`resources/views/prijslijst.blade.php:248-271`](../resources/views/prijslijst.blade.php#L248-L271).
+[`resources/views/prijslijst.blade.php:259-296`](../resources/views/prijslijst.blade.php#L259-L296).
 
 ### 5b. Filteren
 
-[`app/Http/Controllers/PrijslijstController.php:380-392`](../app/Http/Controllers/PrijslijstController.php#L380-L392)
+[`app/Http/Controllers/PrijslijstController.php:498-512`](../app/Http/Controllers/PrijslijstController.php#L498-L512)
 
 ```php
 // TIM – Epic 3 (US-3.3): past de regel bij het gekozen filter?
@@ -297,11 +297,11 @@ regels met een afwijkende prijs, enzovoort.
 ### 5c. Welke kolom is de prijs?
 
 De medewerker kan zelf kiezen welke kolom de inkoop- en adviesprijs is:
-[`resources/views/prijslijst.blade.php:231-242`](../resources/views/prijslijst.blade.php#L231-L242).
+[`resources/views/prijslijst.blade.php:196-215`](../resources/views/prijslijst.blade.php#L196-L215).
 
 ### 5d. Prijzen overnemen (US-3.4)
 
-[`app/Http/Controllers/PrijslijstController.php:264-287`](../app/Http/Controllers/PrijslijstController.php#L264-L287)
+[`app/Http/Controllers/PrijslijstController.php:266-318`](../app/Http/Controllers/PrijslijstController.php#L266-L318)
 
 ```php
 foreach ($this->regels($lijst, $import) as $regel) {
@@ -332,20 +332,62 @@ DB::transaction(function () use ($wijzigingen) {
 
 ## Routes
 
-[`routes/web.php:44-53`](../routes/web.php#L44-L53)
+[`routes/web.php:44-57`](../routes/web.php#L44-L57)
 
 ```php
 // TIM – Epic 3 (US-3.1 t/m 3.4): prijslijsten van leveranciers
 Route::prefix('prijslijst')->name('prijslijst.')->group(function () {
     Route::get('/', [Prijslijst::class, 'index'])->name('index');
+    Route::get('/nieuw', [Prijslijst::class, 'nieuweProducten'])
+        ->name('nieuwe');
     Route::post('/', [Prijslijst::class, 'store'])->name('store');
     Route::delete('/', [Prijslijst::class, 'destroy'])->name('destroy');
     Route::post('/instellen', [Prijslijst::class, 'instellen'])
         ->name('instellen');
     Route::post('/overnemen', [Prijslijst::class, 'overnemen'])
         ->name('overnemen');
+    Route::post('/aanmaken', [Prijslijst::class, 'aanmaken'])
+        ->name('aanmaken');
 });
 ```
+
+## 6. Eenheden en nieuwe artikelen
+
+Bij het instellen kun je de kolommen kiezen voor de inkoopeenheid, de
+omrekenfactor en de verkoopeenheid. Zo kan de lijst bijvoorbeeld aangeven
+dat een doos een factor 12 heeft en de verkoopeenheid stuk is. De tool
+vergelijkt deze drie gegevens met `Inkoopeenheid`,
+`Inkoopeenheidsfactor` en `Eenheid` uit Exact. Bij een
+afwijking kun je een nieuw artikel maken met de waarden uit de lijst.
+Een niet gekoppelde regel heeft ook een knop om een artikel aan te maken.
+
+Artikelen van de gekozen leverancier die niet in de prijslijst zijn
+gekoppeld, verschijnen onder het filter **Ontbreekt bij leverancier**.
+
+[`app/Services/PrijslijstKoppeling.php:413-497`](../app/Services/PrijslijstKoppeling.php#L413-L497)
+
+De tabel toont de huidige en aangeleverde eenheden. Als nog geen
+leverancier is gekozen, kun je dat direct bij de aanmaakknop doen. Prijzen
+worden alleen via de bestaande knop overgenomen.
+
+[`app/Http/Controllers/PrijslijstController.php:308-390`](../app/Http/Controllers/PrijslijstController.php#L308-L390)
+
+De aanmaakknop gebruikt de geselecteerde leverancierscode en de regels
+uit het geüploade bestand. De artikelcode wordt automatisch uniek gemaakt.
+
+## 7. Nieuw aangemaakte producten terugvinden
+
+Artikelen die via de knop **Artikel aanmaken** worden toegevoegd, krijgen
+een herkenning in de database. Via het tabblad **Nieuwe aangemaakte
+producten** zie je deze artikelen met hun leverancier, eenheden, factor en
+inkoopprijs. Het overzicht hoort bij de huidige Exact-import.
+
+[`app/Http/Controllers/PrijslijstController.php:103-112`](../app/Http/Controllers/PrijslijstController.php#L103-L112)
+
+De marker staat in een eigen kolom, zodat hij niet als Exact-artikelveld
+wordt geëxporteerd.
+
+[`database/migrations/2026_12_09_000000_add_aangemaakt_via_prijslijst_to_artikelen.php`](../database/migrations/2026_12_09_000000_add_aangemaakt_via_prijslijst_to_artikelen.php)
 
 ---
 
@@ -357,10 +399,13 @@ Route::prefix('prijslijst')->name('prijslijst.')->group(function () {
 | Profielen                    | `config/wasconnect.php:127`                           |
 | Controle leverancier         | `app/Services/ArtikelControle.php:68`                 |
 | Koppelen regel voor regel    | `app/Services/PrijslijstKoppeling.php:57`             |
-| Uitkomst + "wijkt af"        | `app/Services/PrijslijstKoppeling.php:377`            |
-| Prijs uit kolom              | `app/Services/PrijslijstKoppeling.php:499`            |
-| Tellen                       | `app/Http/Controllers/PrijslijstController.php:357`   |
-| Filteren                     | `app/Http/Controllers/PrijslijstController.php:380`   |
-| Overnemen                    | `app/Http/Controllers/PrijslijstController.php:248`   |
+| Uitkomst + afwijkende eenheid | `app/Services/PrijslijstKoppeling.php:413`           |
+| Prijs uit kolom              | `app/Services/PrijslijstKoppeling.php:615`            |
+| Tellen                       | `app/Http/Controllers/PrijslijstController.php:456`   |
+| Filteren                     | `app/Http/Controllers/PrijslijstController.php:486`   |
+| Overnemen                    | `app/Http/Controllers/PrijslijstController.php:252`   |
+| Nieuw artikel maken          | `app/Http/Controllers/PrijslijstController.php:308`   |
+| Nieuw-producten-tab          | `app/Http/Controllers/PrijslijstController.php:103`    |
 | Scherm                       | `resources/views/prijslijst.blade.php`                |
+| Nieuw-productenscherm        | `resources/views/prijslijst-nieuwe.blade.php`         |
 | Routes                       | `routes/web.php:44`                                   |
